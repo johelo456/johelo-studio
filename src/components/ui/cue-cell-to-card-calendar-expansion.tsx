@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
 import {
   CalendarCheck,
   ChevronLeft,
@@ -17,8 +15,6 @@ import {
 import { UI_COPY } from "@/lib/i18n";
 import { formatISODate } from "@/lib/default-data";
 import type { AvailabilityDay, Lang, MeetingMode, ServiceItem, SiteSettings } from "@/lib/types";
-
-gsap.registerPlugin(useGSAP);
 
 /**
  * JoheloBookingCalendar — Awwwards-grade sculpted obsidian calendar with:
@@ -181,29 +177,42 @@ export function JoheloBookingCalendar({
     return () => window.removeEventListener("keydown", onKey);
   }, [cardOpen]);
 
-  // GSAP staggered wave entrance whenever the viewed month changes
-  useGSAP(
-    () => {
-      if (typeof window === "undefined") return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const cells = gsap.utils.toArray<HTMLElement>(".jcal-cell", gridRef.current);
-      if (!cells.length) return;
-      gsap.fromTo(
-        cells,
-        { opacity: 0, y: 10, scale: 0.94 },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          duration: 0.42,
-          ease: "power3.out",
-          stagger: { each: 0.012, from: "start", grid: "auto" },
-          clearProps: "transform,opacity",
-        }
-      );
-    },
-    { scope: gridRef, dependencies: [monthOffset] }
-  );
+  // GSAP staggered wave entrance whenever the viewed month changes (client-only dynamic import for Cloudflare Workers SSR)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let cancelled = false;
+    let revert: (() => void) | undefined;
+
+    import("gsap")
+      .then(({ default: gsap }) => {
+        if (cancelled || !gridRef.current) return;
+        const ctx = gsap.context(() => {
+          const cells = gsap.utils.toArray<HTMLElement>(".jcal-cell", gridRef.current);
+          if (!cells.length) return;
+          gsap.fromTo(
+            cells,
+            { opacity: 0, y: 10, scale: 0.94 },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              duration: 0.42,
+              ease: "power3.out",
+              stagger: { each: 0.012, from: "start", grid: "auto" },
+              clearProps: "transform,opacity",
+            }
+          );
+        }, gridRef);
+        revert = () => ctx.revert();
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      revert?.();
+    };
+  }, [monthOffset]);
 
   const handleSurfacePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = surfaceRef.current;
