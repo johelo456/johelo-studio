@@ -214,6 +214,14 @@ async function ensureSchema(db: D1Database): Promise<void> {
       read_by_studio INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS admin_credentials (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      iterations INTEGER NOT NULL DEFAULT 100000,
+      session_version INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
   ]);
 
   // Idempotent column upgrades if tables already existed from earlier builds
@@ -812,6 +820,15 @@ export async function createBooking(input: {
   return item;
 }
 
+function constantTimeStringEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 export async function getBookingByIdAndToken(
   id: string,
   token: string
@@ -820,10 +837,11 @@ export async function getBookingByIdAndToken(
   if (!db || !id || !token) return null;
   await ensureSchema(db);
   const row = await db
-    .prepare("SELECT * FROM bookings WHERE id = ? AND access_token = ?")
-    .bind(id, token)
+    .prepare("SELECT * FROM bookings WHERE id = ?")
+    .bind(id)
     .first<BookingItem>();
-  return row ?? null;
+  if (!row || !row.access_token) return null;
+  return constantTimeStringEqual(row.access_token, token) ? row : null;
 }
 
 export async function getBookingById(id: string): Promise<BookingItem | null> {
@@ -939,4 +957,62 @@ export async function markBookingMessagesRead(bookingId: string): Promise<void> 
     .prepare("UPDATE booking_messages SET read_by_studio = 1 WHERE booking_id = ? AND sender = 'client'")
     .bind(bookingId)
     .run();
+}
+
+export async function deleteBooking(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.batch([
+    db.prepare("DELETE FROM booking_messages WHERE booking_id = ?").bind(id),
+    db.prepare("DELETE FROM bookings WHERE id = ?").bind(id),
+  ]);
+}
+
+export interface AdminCredentialsRow {
+  password_hash: string;
+  salt: string;
+  iterations: number;
+  session_version: number;
+  updated_at: string;
+}
+
+export async function getAdminCredentials(): Promise<AdminCredentialsRow | null> {
+  const db = getDB();
+  if (!db) return null;
+  await ensureSchema(db);
+  const row = await db
+    .prepare(
+      "SELECT password_hash, salt, iterations, session_version, updated_at FROM admin_credentials WHERE id = 1"
+    )
+    .first<AdminCredentialsRow>();
+  return row ?? null;
+}
+
+export async function saveAdminCredentials(input: {
+  password_hash: string;
+  salt: string;
+  iterations: number;
+}): Promise<number> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  const existing = await getAdminCredentials();
+  const nextVersion = (existing?.session_version ?? 1) + 1;
+
+  await db
+    .prepare(
+      `INSERT INTO admin_credentials (id, password_hash, salt, iterations, session_version, updated_at)
+       VALUES (1, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(id) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         salt = excluded.salt,
+         iterations = excluded.iterations,
+         session_version = excluded.session_version,
+         updated_at = CURRENT_TIMESTAMP`
+    )
+    .bind(input.password_hash, input.salt, input.iterations, nextVersion)
+    .run();
+
+  return nextVersion;
 }

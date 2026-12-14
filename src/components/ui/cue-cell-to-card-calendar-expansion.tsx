@@ -730,6 +730,43 @@ export function JoheloBookingCalendar({
                   />
                 </div>
 
+                <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-johelo-paper/65">
+                  <input
+                    type="checkbox"
+                    required
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#ff6a00]"
+                  />
+                  <span>
+                    {lang === "es" ? (
+                      <>
+                        Autorizo el uso de mis datos solo para coordinar mi proyecto (
+                        <a
+                          href="/privacidad"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-johelo-orange underline"
+                        >
+                          Política de Privacidad
+                        </a>
+                        ).
+                      </>
+                    ) : (
+                      <>
+                        I agree to process my contact details solely to coordinate my project (
+                        <a
+                          href="/privacidad"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-johelo-orange underline"
+                        >
+                          Privacy Policy
+                        </a>
+                        ).
+                      </>
+                    )}
+                  </span>
+                </label>
+
                 {errorMsg && <p className="m-0 text-xs font-medium text-johelo-orange">{errorMsg}</p>}
 
                 <button

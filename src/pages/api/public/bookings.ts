@@ -1,8 +1,32 @@
 import type { APIRoute } from "astro";
 import { createBooking } from "@/lib/db";
+import { checkRateLimit, getClientIp, recordRateLimitHit } from "@/lib/rate-limit";
 
 export const POST: APIRoute = async ({ request }) => {
   try {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit({
+      bucket: "public_booking",
+      key: ip,
+      limit: 8,
+      windowSec: 60 * 60,
+    });
+    if (!rl.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: "Demasiadas solicitudes recientes. Intenta de nuevo en unos minutos.",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(rl.retryAfterSec),
+            "Cache-Control": "no-store",
+          },
+        }
+      );
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
     const client_name = String(body.client_name || "").trim();
     const client_contact = String(body.client_contact || "").trim();
@@ -23,9 +47,11 @@ export const POST: APIRoute = async ({ request }) => {
               ? "Please enter your name, contact, date, and time slot."
               : "Por favor completa tu nombre, contacto, fecha y horario.",
         }),
-        { status: 400, headers: { "Content-Type": "application/json" } }
+        { status: 400, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }
       );
     }
+
+    await recordRateLimitHit({ bucket: "public_booking", key: ip, windowSec: 60 * 60 });
 
     const booking = await createBooking({
       client_name,
@@ -43,15 +69,22 @@ export const POST: APIRoute = async ({ request }) => {
     // Private room URL where client can continue chatting & dropping reference links
     const chatUrl = `/cita/${booking.id}?k=${booking.access_token}`;
 
-    return new Response(JSON.stringify({ ok: true, booking, chatUrl }), {
-      status: 201,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        bookingId: booking.id,
+        chatUrl,
+      }),
+      {
+        status: 201,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      }
+    );
   } catch (err) {
     console.error(JSON.stringify({ event: "booking_create_error", error: String(err) }));
     return new Response(JSON.stringify({ error: "No se pudo registrar la cita." }), {
       status: 500,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
 };

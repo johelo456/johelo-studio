@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { isAdminAuthenticated, unauthorizedJson } from "@/lib/auth";
-import { updateBooking } from "@/lib/db";
+import { deleteBooking, updateBooking } from "@/lib/db";
 import type { BookingStatus } from "@/lib/types";
 
 export const PATCH: APIRoute = async ({ request }) => {
@@ -36,9 +36,34 @@ export const PATCH: APIRoute = async ({ request }) => {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    return new Response(JSON.stringify({ error: "No se pudo actualizar la solicitud." }), {
       status: 500,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  }
+};
+
+export const DELETE: APIRoute = async ({ request }) => {
+  if (!(await isAdminAuthenticated(request))) return unauthorizedJson();
+  try {
+    const url = new URL(request.url);
+    const id = String(url.searchParams.get("id") || "").trim();
+    if (!id) {
+      return new Response(JSON.stringify({ error: "Falta id" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    await deleteBooking(id);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  } catch (err) {
+    console.error(JSON.stringify({ event: "booking_delete_error", error: String(err) }));
+    return new Response(JSON.stringify({ error: "No se pudo eliminar la solicitud." }), {
+      status: 500,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
 };

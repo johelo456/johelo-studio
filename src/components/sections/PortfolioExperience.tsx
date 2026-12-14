@@ -395,6 +395,9 @@ export function PortfolioExperience({
             <a href="/agendar" className="text-johelo-paper/75 no-underline hover:text-johelo-orange">
               {isEs ? "Reunirnos" : "Meet"}
             </a>
+            <a href="/privacidad" className="text-johelo-paper/65 no-underline hover:text-johelo-orange">
+              {isEs ? "Privacidad" : "Privacy"}
+            </a>
           </div>
         </div>
       </footer>

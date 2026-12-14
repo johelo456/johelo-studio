@@ -136,12 +136,18 @@ export function PlansPageExperience({
           lang,
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; roomUrl?: string; error?: string };
-      if (!res.ok || !json.roomUrl) {
+      const json = (await res.json()) as {
+        ok?: boolean;
+        chatUrl?: string;
+        roomUrl?: string;
+        error?: string;
+      };
+      const targetUrl = json.chatUrl || json.roomUrl;
+      if (!res.ok || !targetUrl) {
         setQError(json.error || (isEs ? "No se pudo registrar. Intenta de nuevo." : "Could not submit."));
         return;
       }
-      window.location.href = json.roomUrl;
+      window.location.href = targetUrl;
     } catch {
       setQError(isEs ? "Error de conexión." : "Connection error.");
     } finally {
@@ -372,6 +378,42 @@ export function PlansPageExperience({
                   }
                   className="rounded-xl border border-johelo-paper/14 bg-johelo-ink p-3.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40 sm:col-span-2"
                 />
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug text-johelo-paper/68 sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    required
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#ff6a00]"
+                  />
+                  <span>
+                    {isEs ? (
+                      <>
+                        Autorizo el tratamiento de mis datos solo para responder mi cotización (
+                        <a
+                          href="/privacidad"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-johelo-orange underline"
+                        >
+                          Política de Privacidad
+                        </a>
+                        ).
+                      </>
+                    ) : (
+                      <>
+                        I agree to process my contact details solely to reply to my quote (
+                        <a
+                          href="/privacidad"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-johelo-orange underline"
+                        >
+                          Privacy Policy
+                        </a>
+                        ).
+                      </>
+                    )}
+                  </span>
+                </label>
                 {qError && (
                   <p className="m-0 text-xs font-semibold text-johelo-orange sm:col-span-2">
                     {qError}
@@ -416,13 +458,21 @@ export function PlansPageExperience({
             <JoheloLogo className="h-6 w-auto text-johelo-orange" />
             <span>{settings.brand_name}</span>
           </a>
-          <a
-            href="/agendar"
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-johelo-orange no-underline hover:underline"
-          >
-            <span>{isEs ? "Vamos a reunirnos" : "Let's meet"}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="/privacidad"
+              className="text-[12.5px] font-medium text-johelo-paper/60 no-underline hover:text-johelo-orange"
+            >
+              {isEs ? "Privacidad" : "Privacy"}
+            </a>
+            <a
+              href="/agendar"
+              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-johelo-orange no-underline hover:underline"
+            >
+              <span>{isEs ? "Vamos a reunirnos" : "Let's meet"}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </footer>
     </div>

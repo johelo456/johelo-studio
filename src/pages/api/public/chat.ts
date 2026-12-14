@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import { resolveMessageLinks } from "@/lib/link-resolver";
 import { buildWhatsappUrl } from "@/lib/i18n";
+import { checkRateLimit, getClientIp, recordRateLimitHit } from "@/lib/rate-limit";
 
 export const GET: APIRoute = async ({ request }) => {
   const url = new URL(request.url);
@@ -65,6 +66,27 @@ export const GET: APIRoute = async ({ request }) => {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit({
+      bucket: "public_chat",
+      key: ip,
+      limit: 30,
+      windowSec: 10 * 60,
+    });
+    if (!rl.allowed) {
+      return new Response(
+        JSON.stringify({ error: "Espera unos minutos antes de enviar más mensajes." }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(rl.retryAfterSec),
+            "Cache-Control": "no-store",
+          },
+        }
+      );
+    }
+
     const body = (await request.json()) as {
       bookingId?: string;
       token?: string;
@@ -77,7 +99,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (!text) {
       return new Response(JSON.stringify({ error: "Escribe un mensaje o pega un enlace." }), {
         status: 400,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
 
@@ -85,9 +107,11 @@ export const POST: APIRoute = async ({ request }) => {
     if (!booking) {
       return new Response(JSON.stringify({ error: "Acceso denegado." }), {
         status: 403,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
+
+    await recordRateLimitHit({ bucket: "public_chat", key: ip, windowSec: 10 * 60 });
 
     const links = await resolveMessageLinks(text);
     const message = await addBookingMessage({
@@ -102,9 +126,10 @@ export const POST: APIRoute = async ({ request }) => {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    console.error(JSON.stringify({ event: "public_chat_error", error: String(err) }));
+    return new Response(JSON.stringify({ error: "No se pudo enviar el mensaje." }), {
       status: 500,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
 };

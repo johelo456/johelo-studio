@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   owner_name: "Joel Molina",
   whatsapp: "573004367886",
   whatsapp_display: "+57 300 436 78 86",
-  email: "johelo156@gmail.com",
+  email: "info@johelostudio.com",
   city_es: "Bucaramanga, Colombia",
   city_en: "Bucaramanga, Colombia",
   instagram_url: "https://www.instagram.com/johe_desing/",

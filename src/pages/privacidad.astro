@@ -1,0 +1,131 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getPortfolioData } from "@/lib/db";
+
+const data = await getPortfolioData(false);
+const email = data.settings.email || "info@johelostudio.com";
+const owner = data.settings.owner_name || "Joel Molina";
+const brand = data.settings.brand_name || "Johelo Studio";
+const city = data.settings.city_es || "Bucaramanga, Colombia";
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300");
+---
+
+<BaseLayout
+  title={`Política de Privacidad y Datos · ${brand}`}
+  description={`Política de tratamiento de datos personales (Ley 1581 de 2012 - Colombia) y medidas de seguridad de ${brand}.`}
+  lang="es"
+>
+  <div class="bg-workbench-dark min-h-screen w-full text-johelo-paper">
+    <header class="border-b border-johelo-paper/10 bg-johelo-ink/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-[1000px] items-center justify-between gap-4 px-4 py-4 sm:px-6 md:px-10">
+        <a
+          href="/"
+          class="font-display inline-flex items-center gap-2 text-sm font-extrabold tracking-[-0.02em] text-johelo-paper no-underline hover:text-johelo-orange"
+        >
+          <span>← {brand}</span>
+        </a>
+        <a
+          href="/agendar"
+          class="inline-flex min-h-[40px] items-center rounded-full bg-johelo-orange px-4 text-xs font-bold text-johelo-ink no-underline transition-opacity hover:opacity-92"
+        >
+          Reunirnos
+        </a>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-[840px] px-4 py-12 sm:px-6 md:px-10 md:py-16">
+      <p class="font-mono-tech m-0 text-xs font-semibold text-johelo-orange">
+        Ley 1581 de 2012 · Decreto 1377 de 2013 (Colombia) · Privacidad y Seguridad
+      </p>
+      <h1 class="font-display mt-3 mb-0 text-[clamp(1.85rem,4.5vw,3.1rem)] leading-[1.06] font-black tracking-[-0.03em] text-johelo-paper uppercase">
+        Política de Privacidad y Tratamiento de Datos
+      </h1>
+      <p class="mt-4 text-sm text-johelo-paper/65">
+        Última actualización: diciembre de 2026 · Responsable: <strong>{owner} ({brand})</strong>, {city}.
+      </p>
+
+      <div class="mt-10 space-y-6 text-[15px] leading-relaxed text-johelo-paper/82">
+        <section class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-5 sm:p-6">
+          <h2 class="m-0 text-base font-bold text-johelo-paper">1. ¿Qué datos recopilamos?</h2>
+          <p class="mt-2.5 mb-0">
+            Únicamente los datos que nos entregas de forma voluntaria cuando solicitas una reunión o cotización:
+            <strong>nombre</strong>, <strong>número de WhatsApp o correo electrónico</strong>, servicio/plan de interés,
+            rango de presupuesto aproximado y notas o enlaces de referencia que compartas dentro de tu sala privada.
+            <strong>Nunca solicitamos ni almacenamos tarjetas bancarias ni contraseñas financieras</strong> en este sitio.
+          </p>
+        </section>
+
+        <section class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-5 sm:p-6">
+          <h2 class="m-0 text-base font-bold text-johelo-paper">2. Finalidad del tratamiento</h2>
+          <p class="mt-2.5 mb-0">
+            Tus datos se utilizan exclusivamente para coordinar tu reunión presencial o videollamada, preparar propuestas
+            comerciales ajustadas a tu proyecto y mantener comunicación directa en tu sala privada de seguimiento.
+            <strong>Jamás vendemos, alquilamos ni cedemos tus datos</strong> a terceros para publicidad o correo masivo.
+          </p>
+        </section>
+
+        <section class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-5 sm:p-6">
+          <h2 class="m-0 text-base font-bold text-johelo-paper">3. Seguridad y arquitectura de protección</h2>
+          <ul class="mt-2.5 mb-0 space-y-2 pl-5">
+            <li>
+              <strong>Cifrado en tránsito (HTTPS / TLS 1.3 + HSTS):</strong> toda comunicación entre tu dispositivo y
+              <code>johelostudio.com</code> viaja cifrada.
+            </li>
+            <li>
+              <strong>Salas privadas con token criptográfico:</strong> cada sala de seguimiento usa un enlace único con
+              token aleatorio de 144 bits y está bloqueada para buscadores (<code>noindex</code>).
+            </li>
+            <li>
+              <strong>Cero rastreadores publicitarios:</strong> no cargamos píxeles espía ni cookies de publicidad de
+              terceros. Solo usamos almacenamiento local técnico para recordar tu idioma (<code>ES/EN</code>).
+            </li>
+            <li>
+              <strong>Infraestructura segura:</strong> los datos se almacenan en bases aisladas de Cloudflare D1 y los
+              medios públicos se sirven vía Cloudinary / Cloudflare Edge.
+            </li>
+          </ul>
+        </section>
+
+        <section class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-5 sm:p-6">
+          <h2 class="m-0 text-base font-bold text-johelo-paper">
+            4. Tus derechos (Habeas Data · Ley 1581 de 2012)
+          </h2>
+          <p class="mt-2.5 mb-0">
+            Como titular de tus datos personales puedes solicitar en cualquier momento y sin costo:
+            <strong>conocer</strong> qué datos tenemos de ti, <strong>actualizarlos o rectificarlos</strong>,
+            <strong>revocar tu autorización</strong> o pedir la <strong>eliminación definitiva</strong> de tu solicitud e
+            historial de chat. Escríbenos directamente a{" "}
+            <a href={`mailto:${email}`} class="font-semibold text-johelo-orange hover:underline">
+              {email}
+            </a>{" "}
+            y atenderemos tu solicitud en un plazo máximo de 5 días hábiles.
+          </p>
+        </section>
+
+        <section class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-5 sm:p-6">
+          <h2 class="m-0 text-base font-bold text-johelo-paper">5. Privacy Summary (English)</h2>
+          <p class="mt-2.5 mb-0">
+            We only collect the contact and project brief information you explicitly submit when booking a meeting or
+            requesting a quote. We use zero third-party ad tracking cookies, encrypt all traffic over HTTPS/TLS, protect
+            private project rooms with 144-bit random access tokens, and never sell your information. Request access or
+            permanent deletion anytime at{" "}
+            <a href={`mailto:${email}`} class="font-semibold text-johelo-orange hover:underline">
+              {email}
+            </a>
+            .
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="border-t border-johelo-paper/10 bg-johelo-footer py-7 text-xs text-johelo-paper/62">
+      <div class="mx-auto flex max-w-[840px] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 md:px-10">
+        <span>{brand} · {city}</span>
+        <a href={`mailto:${email}`} class="text-johelo-paper/80 no-underline hover:text-johelo-orange">
+          {email}
+        </a>
+      </div>
+    </footer>
+  </div>
+</BaseLayout>

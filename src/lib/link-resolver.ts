@@ -3,18 +3,24 @@ import type { LinkAttachment } from "./types";
 const URL_REGEX = /https?:\/\/[^\s<>"')]+/gi;
 
 function isPrivateOrLocalHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (
+    !h ||
     h === "localhost" ||
     h.endsWith(".local") ||
     h.endsWith(".internal") ||
+    h.endsWith(".localhost") ||
     h === "0.0.0.0" ||
     h === "::1" ||
+    h === "::" ||
     h.startsWith("127.") ||
     h.startsWith("10.") ||
     h.startsWith("192.168.") ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
-    /^169\.254\./.test(h)
+    /^169\.254\./.test(h) ||
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(h) ||
+    /^(fc|fd|fe80)/i.test(h) ||
+    /^::ffff:(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[0-1])\.)/i.test(h)
   ) {
     return true;
   }
@@ -136,16 +142,17 @@ export async function resolveMessageLinks(text: string): Promise<LinkAttachment[
       title: domain,
     };
 
-    if (!isPrivateOrLocalHost(parsed.hostname)) {
+    const safePort = !parsed.port || parsed.port === "80" || parsed.port === "443";
+    if (safePort && !isPrivateOrLocalHost(parsed.hostname)) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 2800);
         const res = await fetch(rawUrl, {
           method: "GET",
-          redirect: "follow",
+          redirect: "manual",
           signal: controller.signal,
           headers: {
-            "User-Agent": "JoheloStudioPreviewBot/1.0 (+https://johelo.studio)",
+            "User-Agent": "JoheloStudioPreviewBot/1.0 (+https://johelostudio.com)",
             Accept: "text/html,application/xhtml+xml",
           },
         });

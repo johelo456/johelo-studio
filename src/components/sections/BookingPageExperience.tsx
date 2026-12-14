@@ -137,13 +137,21 @@ export function BookingPageExperience({
               <JoheloLogo className="h-6 w-auto text-johelo-orange" />
               <span>{settings.brand_name}</span>
             </a>
-            <a
-              href="/planes"
-              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-johelo-paper/80 no-underline hover:text-johelo-orange"
-            >
-              <span>{isEs ? "Ver planes aproximados" : "View plan estimates"}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            <div className="flex items-center gap-4">
+              <a
+                href="/privacidad"
+                className="text-[12.5px] font-medium text-johelo-paper/60 no-underline hover:text-johelo-orange"
+              >
+                {isEs ? "Privacidad" : "Privacy"}
+              </a>
+              <a
+                href="/planes"
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-johelo-paper/80 no-underline hover:text-johelo-orange"
+              >
+                <span>{isEs ? "Ver planes aproximados" : "View plan estimates"}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </footer>
       </div>

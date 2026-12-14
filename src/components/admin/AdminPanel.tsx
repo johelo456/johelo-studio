@@ -17,6 +17,7 @@ import {
   EyeOff,
   Film,
   FolderKanban,
+  KeyRound,
   Layers,
   Lock,
   LogOut,
@@ -32,6 +33,7 @@ import {
   Search,
   Send,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -164,10 +166,18 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
     isNew: boolean;
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
-    kind: "project" | "plan";
+    kind: "project" | "plan" | "booking";
     id: string;
     title: string;
   } | null>(null);
+
+  // Admin password rotation state (PBKDF2-SHA256 in D1 + session version revocation)
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNext, setPwNext] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwShow, setPwShow] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState("");
 
   // Dedicated Showreel Manager state (Cambiar / Subir / Quitar en 1 clic!)
   const [heroUrlDraft, setHeroUrlDraft] = useState("");
@@ -591,15 +601,70 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
 
   const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
+    const kind = confirmDelete.kind;
+    const id = confirmDelete.id;
     const endpoint =
-      confirmDelete.kind === "project"
-        ? `/api/admin/projects?id=${encodeURIComponent(confirmDelete.id)}`
-        : `/api/admin/plans?id=${encodeURIComponent(confirmDelete.id)}`;
+      kind === "project"
+        ? `/api/admin/projects?id=${encodeURIComponent(id)}`
+        : kind === "booking"
+        ? `/api/admin/bookings?id=${encodeURIComponent(id)}`
+        : `/api/admin/plans?id=${encodeURIComponent(id)}`;
     const res = await fetch(endpoint, { method: "DELETE" });
     setConfirmDelete(null);
     if (res.ok) {
-      notify(confirmDelete.kind === "project" ? "Proyecto eliminado." : "Plan eliminado.");
+      if (kind === "booking" && activeBookingId === id) {
+        setActiveBookingId(null);
+        setMessages([]);
+      }
+      notify(
+        kind === "project"
+          ? "Proyecto eliminado."
+          : kind === "booking"
+          ? "Datos e historial del cliente eliminados (Habeas Data)."
+          : "Plan eliminado."
+      );
       await fetchDashboard(true);
+    }
+  };
+
+  const handleChangePassword = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setPwError("");
+    if (pwNext.trim().length < 10) {
+      setPwError("La nueva contraseña debe tener al menos 10 caracteres.");
+      return;
+    }
+    if (pwNext !== pwConfirm) {
+      setPwError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: pwCurrent,
+          newPassword: pwNext,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setPwError(json.error || "No se pudo cambiar la contraseña.");
+        return;
+      }
+      setPwCurrent("");
+      setPwNext("");
+      setPwConfirm("");
+      notify(json.message || "Contraseña actualizada correctamente.");
+    } catch {
+      setPwError("Error de conexión al actualizar la contraseña.");
+    } finally {
+      setPwSaving(false);
     }
   };
 
@@ -1240,6 +1305,22 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                                   >
                                     <Copy className="h-3 w-3" />
                                     Enlace sala
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmDelete({
+                                        kind: "booking",
+                                        id: activeBooking.id,
+                                        title: activeBooking.client_name,
+                                      })
+                                    }
+                                    title="Eliminar datos del cliente (Habeas Data)"
+                                    aria-label="Eliminar datos del cliente (Habeas Data)"
+                                    className="cb-btn cb-btn-ghost cb-btn-sm text-[var(--cb-down)]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   </button>
                                 </div>
                               </div>
@@ -1981,8 +2062,9 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                     </div>
                   )}
 
-                  {/* VIEW 4: AJUSTES (Apariencia Corbel + Nube Externa + Contacto y Hero) */}
+                  {/* VIEW 4: AJUSTES (Apariencia Corbel + Nube Externa + Contacto y Hero + Seguridad) */}
                   {tab === "settings" && (
+                    <>
                     <form onSubmit={handleSaveSettings} className="grid max-w-4xl gap-5">
                       {/* Card 1: Corbel Appearance (Theme + 4 Palettes — just like brother's panel!) */}
                       <CorbelLand i={0} className="cb-pane space-y-4 p-6">
@@ -2225,6 +2307,114 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                         </button>
                       </CorbelLand>
                     </form>
+
+                    {/* Seguridad y cambio de contraseña del estudio (PBKDF2-SHA256 + cierre de sesiones viejas) */}
+                    <form onSubmit={handleChangePassword} className="mt-5 max-w-4xl">
+                      <CorbelLand
+                        i={3}
+                        className="cb-pane space-y-4 p-5 sm:p-6"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <span className="grid h-10 w-10 flex-none place-items-center rounded-2xl bg-[var(--cb-up-soft)] text-[var(--cb-up)]">
+                              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <h2 className="m-0 text-base font-bold">
+                                Seguridad y contraseña de acceso
+                              </h2>
+                              <p className="cb-muted m-0 mt-0.5 text-xs leading-relaxed">
+                                Cambia tu contraseña de <code>/admin</code> cuando quieras. Se guarda cifrada con{" "}
+                                <strong>PBKDF2-SHA256</strong> (100 000 iteraciones) y cierra sesiones abiertas en otros dispositivos.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPwShow((v) => !v)}
+                            className="cb-btn cb-btn-ghost cb-btn-sm"
+                          >
+                            {pwShow ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Ocultar
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Mostrar
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">
+                              Contraseña actual
+                            </span>
+                            <input
+                              type={pwShow ? "text" : "password"}
+                              required
+                              autoComplete="current-password"
+                              value={pwCurrent}
+                              onChange={(e) => setPwCurrent(e.target.value)}
+                              placeholder="Tu clave actual"
+                              className="cb-input"
+                            />
+                          </label>
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">
+                              Nueva contraseña (mín. 10)
+                            </span>
+                            <input
+                              type={pwShow ? "text" : "password"}
+                              required
+                              minLength={10}
+                              autoComplete="new-password"
+                              value={pwNext}
+                              onChange={(e) => setPwNext(e.target.value)}
+                              placeholder="Mínimo 10 caracteres"
+                              className="cb-input"
+                            />
+                          </label>
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">
+                              Confirmar nueva clave
+                            </span>
+                            <input
+                              type={pwShow ? "text" : "password"}
+                              required
+                              minLength={10}
+                              autoComplete="new-password"
+                              value={pwConfirm}
+                              onChange={(e) => setPwConfirm(e.target.value)}
+                              placeholder="Repite la nueva clave"
+                              className="cb-input"
+                            />
+                          </label>
+                        </div>
+
+                        {pwError && (
+                          <p className="m-0 text-xs font-bold text-[var(--cb-down)]">
+                            {pwError}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <span className="cb-faint text-[11px]">
+                            Protección activa: HSTS · CSRF · Rate limit (5 intentos / 15 min) · Cookie HttpOnly
+                          </span>
+                          <button
+                            type="submit"
+                            disabled={pwSaving || !pwCurrent || !pwNext || !pwConfirm}
+                            className="cb-btn cb-btn-accent"
+                          >
+                            <KeyRound className="h-4 w-4" aria-hidden="true" />
+                            {pwSaving ? "Actualizando…" : "Actualizar contraseña"}
+                          </button>
+                        </div>
+                      </CorbelLand>
+                    </form>
+                  </>
                   )}
                 </motion.div>
               </AnimatePresence>
@@ -2283,7 +2473,9 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                       ¿Eliminar «{confirmDelete.title}»?
                     </h2>
                     <p className="cb-muted mt-1 mb-0 text-xs leading-relaxed">
-                      Esta acción lo quitará de tu portafolio inmediatamente.
+                      {confirmDelete.kind === "booking"
+                        ? "Esta acción eliminará definitivamente los datos personales y el historial de chat de este cliente (Derecho de supresión · Habeas Data)."
+                        : "Esta acción lo quitará de tu portafolio inmediatamente."}
                     </p>
                   </div>
                 </div>
