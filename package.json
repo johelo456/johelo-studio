@@ -10,7 +10,7 @@
     "check": "astro check",
     "optimize:media": "node scripts/optimize-media.mjs",
     "compress:video": "node scripts/compress-video.mjs",
-    "deploy": "npm run build && npx cf deploy"
+    "deploy": "npm run build && npx --yes cf@1.1.0 deploy"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
