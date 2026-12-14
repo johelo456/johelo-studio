@@ -4,6 +4,7 @@ import cloudflare from "@astrojs/cloudflare";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  site: "https://johelostudio.com",
   output: "server",
   devToolbar: {
     enabled: false,

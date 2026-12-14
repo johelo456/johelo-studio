@@ -2,6 +2,7 @@
 
 Portafolio bilingüe (`ES` / `EN`) y consola de administración privada (**Corbel Studio**) para **Johelo Studio** (Joel Molina · Bucaramanga, Colombia).
 
+- **Sitio en producción**: https://johelostudio.com
 - **Stack**: Astro 7 (SSR en Cloudflare Workers) + React 19 + Tailwind CSS v4 + TypeScript + Motion + GSAP + WebGL Shaders.
 - **Datos & Sesiones**: Cloudflare D1 (`johelo-studio-db`) + Cloudflare KV (`johelo-studio-session`).
 - **Media sin consumo de almacenamiento**: Cloudinary (subida directa desde `/admin`) + YouTube *No listado* / Vimeo / Bunny.

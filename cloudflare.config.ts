@@ -6,6 +6,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-14",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "@astrojs/cloudflare/entrypoints/server",
+    domains: ["johelostudio.com", "www.johelostudio.com"],
     observability: {
       enabled: true,
       traces: {
