@@ -1,0 +1,17 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import AdminPanel from "@/components/admin/AdminPanel";
+import { isAdminAuthenticated } from "@/lib/auth";
+
+const authed = await isAdminAuthenticated(Astro.request);
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<BaseLayout
+  title="Admin · Johelo Studio"
+  description="Panel administrador privado de Johelo Studio"
+  lang="es"
+  noindex
+>
+  <AdminPanel client:load initiallyAuthenticated={authed} />
+</BaseLayout>

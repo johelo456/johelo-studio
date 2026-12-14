@@ -1,0 +1,28 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PlansPageExperience from "@/components/sections/PlansPageExperience";
+import { getPortfolioData } from "@/lib/db";
+
+const data = await getPortfolioData(false);
+const acceptLang = (Astro.request.headers.get("accept-language") || "").toLowerCase();
+const queryLang = Astro.url.searchParams.get("lang");
+const initialLang =
+  queryLang === "en" || (!queryLang && acceptLang.startsWith("en")) ? "en" : "es";
+
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, max-age=15, s-maxage=60, stale-while-revalidate=300"
+);
+---
+
+<BaseLayout
+  title={initialLang === "es" ? "Planes y Cotización · Johelo Studio" : "Plans & Pricing · Johelo Studio"}
+  description={
+    initialLang === "es"
+      ? "Referencias reales de inversión para páginas web, edición de video, identidad y empaques."
+      : "Transparent starting ranges for websites, video editing, branding, and packaging."
+  }
+  lang={initialLang}
+>
+  <PlansPageExperience client:load initialData={data} initialLang={initialLang} />
+</BaseLayout>

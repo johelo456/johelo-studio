@@ -1,0 +1,234 @@
+/* Hallmark · v2.1.0 · genre: editorial-brutalist-cinema · built: Johelo Studio · redesign: full · hero: Brutalist Cinema + Free-Transform (/) · nav: technical-mast · footer: compact-mast · signature: Illustrator bounding-box handles + full-scale discipline chapters + inline 9:16 Reels + WebGL liquid edge-blur tunnel */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · unified Johelo Brutalist Cinema tokens, Unbounded extended grotesk display, tactile graph-paper contrast cuts, and Corbel studio console */
+
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Unbounded", "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-johelo-orange: #ff6a00;
+  --color-johelo-orange-deep: #cc4e00;
+  --color-johelo-ink: #0e0c0a;
+  --color-johelo-ink-soft: #1a1613;
+  --color-johelo-footer: #0a0807;
+  --color-johelo-paper: #f5efe4;
+  --color-johelo-paper-muted: #eae1d2;
+  --color-johelo-gold: #ffce3b;
+  --color-johelo-green: #19c37d;
+}
+
+:root {
+  --background: #0e0c0a;
+  --foreground: #f5efe4;
+  --card: #1a1613;
+  --card-foreground: #f5efe4;
+  --muted-foreground: #b2a89e;
+  --border: rgba(245, 239, 228, 0.12);
+  --primary: #ff6a00;
+  --primary-foreground: #0e0c0a;
+  --ring: #ff6a00;
+  --paper: #f5efe4;
+  --paper-ink: #0e0c0a;
+  --grid-dark: rgba(245, 239, 228, 0.045);
+  --grid-light: rgba(14, 12, 10, 0.08);
+  --hero-bloom-warm: rgba(255, 106, 0, 0.17);
+  --hero-bloom-cool: rgba(255, 206, 59, 0.07);
+  --mask-opaque: rgba(0, 0, 0, 1);
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  transition: none;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+  font-synthesis: none;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Dark studio workbench drafting grid */
+.bg-workbench-dark {
+  background-color: var(--background);
+  color: var(--foreground);
+  background-image:
+    linear-gradient(to right, var(--grid-dark) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-dark) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Tactile graph-paper contrast band (Behance editorial cut) */
+.bg-paper-grid {
+  background-color: var(--paper);
+  color: var(--paper-ink);
+  background-image:
+    linear-gradient(to right, var(--grid-light) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-light) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Subtle brutalist studio ambient light */
+.hero-atmosphere {
+  background:
+    radial-gradient(50% 38% at 78% 22%, var(--hero-bloom-warm), transparent 72%),
+    radial-gradient(46% 36% at 18% 58%, var(--hero-bloom-cool), transparent 72%);
+}
+
+/* Illustrator Free-Transform bounding box (echoes Joel's Bézier pen-tool JL logo) */
+.bezier-frame {
+  position: relative;
+  display: inline-block;
+  border: 1.5px solid var(--primary);
+  padding: 0.08em 0.24em 0.12em;
+}
+
+.bezier-handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background-color: var(--paper);
+  border: 1.5px solid var(--primary);
+  pointer-events: none;
+}
+
+.craft-marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    var(--mask-opaque) 8%,
+    var(--mask-opaque) 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    var(--mask-opaque) 8%,
+    var(--mask-opaque) 92%,
+    transparent 100%
+  );
+}
+
+.showreel-cinema-frame {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--mask-opaque) 4%,
+    var(--mask-opaque) 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--mask-opaque) 4%,
+    var(--mask-opaque) 92%,
+    transparent 100%
+  );
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes cinemaKenBurns {
+  0% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-cinema-kenburns {
+  animation: cinemaKenBurns 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes craftMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-craft-marquee {
+  animation: craftMarquee 26s linear infinite;
+}
+
+.animate-craft-marquee:hover,
+.animate-craft-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@keyframes brutalTicker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-brutal-ticker {
+  animation: brutalTicker 22s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-cinema-kenburns,
+  .animate-craft-marquee,
+  .animate-brutal-ticker {
+    animation: none;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
+}

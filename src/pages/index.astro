@@ -1,0 +1,37 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PortfolioExperience from "@/components/sections/PortfolioExperience";
+import { getPortfolioData } from "@/lib/db";
+
+const data = await getPortfolioData(false);
+
+const acceptLang = (Astro.request.headers.get("accept-language") || "").toLowerCase();
+const queryLang = Astro.url.searchParams.get("lang");
+const initialLang =
+  queryLang === "en" || (!queryLang && acceptLang.startsWith("en")) ? "en" : "es";
+
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, max-age=15, s-maxage=60, stale-while-revalidate=300"
+);
+
+const title =
+  initialLang === "es"
+    ? `${data.settings.brand_name} — Páginas Web, Edición de Video, Identidad & Empaques`
+    : `${data.settings.brand_name} — Ultra-Fast Websites, Video Editing, Identity & Packaging`;
+const description =
+  initialLang === "es" ? data.settings.hero_bio_es : data.settings.hero_bio_en;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  lang={initialLang}
+  preloadHeroImage
+>
+  <PortfolioExperience
+    client:load
+    initialData={data}
+    initialLang={initialLang}
+  />
+</BaseLayout>

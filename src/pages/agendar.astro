@@ -1,0 +1,34 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import BookingPageExperience from "@/components/sections/BookingPageExperience";
+import { getPortfolioData } from "@/lib/db";
+
+const data = await getPortfolioData(false);
+const acceptLang = (Astro.request.headers.get("accept-language") || "").toLowerCase();
+const queryLang = Astro.url.searchParams.get("lang");
+const initialLang =
+  queryLang === "en" || (!queryLang && acceptLang.startsWith("en")) ? "en" : "es";
+
+const preselectedService = Astro.url.searchParams.get("service") || "";
+const preselectedPlan = Astro.url.searchParams.get("plan") || "";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<BaseLayout
+  title={initialLang === "es" ? "Reunirnos · Johelo Studio" : "Let's Meet · Johelo Studio"}
+  description={
+    initialLang === "es"
+      ? "Agenda una reunión presencial en Bucaramanga o videollamada y abre tu chat privado de proyecto."
+      : "Book an in-person meeting in Bucaramanga or video call and open your private project chat."
+  }
+  lang={initialLang}
+>
+  <BookingPageExperience
+    client:load
+    initialData={data}
+    initialLang={initialLang}
+    preselectedService={preselectedService}
+    preselectedPlan={preselectedPlan}
+  />
+</BaseLayout>

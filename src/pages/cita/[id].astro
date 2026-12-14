@@ -1,0 +1,65 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ClientChatRoom } from "@/components/chat/ClientChatRoom";
+import { getBookingByIdAndToken, getPortfolioData, listBookingMessages } from "@/lib/db";
+import { buildWhatsappUrl } from "@/lib/i18n";
+
+const bookingId = Astro.params.id || "";
+const token = Astro.url.searchParams.get("k") || "";
+
+const booking = await getBookingByIdAndToken(bookingId, token);
+Astro.response.headers.set("Cache-Control", "no-store");
+
+let messages = [] as Awaited<ReturnType<typeof listBookingMessages>>;
+let whatsappUrl: string | null = null;
+
+if (booking) {
+  const [msgs, portfolio] = await Promise.all([
+    listBookingMessages(booking.id),
+    getPortfolioData(false),
+  ]);
+  messages = msgs;
+  if (booking.payment_confirmed) {
+    whatsappUrl = buildWhatsappUrl(portfolio.settings, {
+      lang: booking.lang,
+      clientName: booking.client_name,
+      service: booking.plan_name || booking.service_interest,
+      date: booking.requested_date,
+      slot: booking.requested_slot,
+      mode: booking.meeting_mode,
+    });
+  }
+}
+---
+
+<BaseLayout
+  title="Tu Sala de Proyecto · Johelo Studio"
+  description="Chat privado de seguimiento con Johelo Studio"
+  lang={booking?.lang || "es"}
+  noindex
+>
+  {
+    booking ? (
+      <ClientChatRoom
+        client:load
+        booking={booking}
+        token={token}
+        initialMessages={messages}
+        initialWhatsappUrl={whatsappUrl}
+      />
+    ) : (
+      <div class="flex min-h-svh flex-col items-center justify-center bg-johelo-ink px-4 text-center text-johelo-paper">
+        <h1 class="m-0 text-2xl font-bold">Enlace de sala no encontrado</h1>
+        <p class="mt-2 max-w-sm text-sm text-johelo-paper/65">
+          Verifica que hayas copiado el enlace completo de tu sala o solicita reunirnos nuevamente.
+        </p>
+        <a
+          href="/agendar"
+          class="mt-6 inline-flex min-h-[44px] items-center rounded-full bg-johelo-orange px-6 text-sm font-bold text-johelo-ink no-underline"
+        >
+          Vamos a reunirnos
+        </a>
+      </div>
+    )
+  }
+</BaseLayout>

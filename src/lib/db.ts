@@ -1,0 +1,942 @@
+import { env } from "cloudflare:workers";
+import {
+  DEFAULT_PLANS,
+  DEFAULT_PROJECTS,
+  DEFAULT_SERVICES,
+  DEFAULT_SETTINGS,
+  buildDefaultAvailability,
+} from "./default-data";
+import type {
+  AvailabilityDay,
+  BookingItem,
+  BookingStatus,
+  ChatMessageItem,
+  LinkAttachment,
+  MeetingMode,
+  PlanBillingKind,
+  PlanItem,
+  PortfolioPayload,
+  ProjectCategory,
+  ProjectItem,
+  ServiceItem,
+  SiteSettings,
+} from "./types";
+
+function getDB(): D1Database | null {
+  try {
+    return env?.DB ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function getMediaBucket(): R2Bucket | null {
+  try {
+    return (env as unknown as { MEDIA?: R2Bucket })?.MEDIA ?? null;
+  } catch {
+    return null;
+  }
+}
+
+interface PlanRow {
+  id: string;
+  sort_order: number;
+  billing_kind: PlanBillingKind;
+  is_popular: number;
+  published: number;
+  name_es: string;
+  name_en: string;
+  desc_es: string;
+  desc_en: string;
+  price_cop: number;
+  price_usd: number;
+  period_es: string;
+  period_en: string;
+  features_es: string;
+  features_en: string;
+}
+
+interface MessageRow {
+  id: string;
+  booking_id: string;
+  sender: "client" | "studio";
+  body: string;
+  links_json: string;
+  read_by_studio: number;
+  created_at: string;
+}
+
+function parseJsonArray<T>(raw: string, fallback: T[]): T[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function rowToPlan(row: PlanRow): PlanItem {
+  return {
+    ...row,
+    features_es: parseJsonArray<string>(row.features_es, []),
+    features_en: parseJsonArray<string>(row.features_en, []),
+  };
+}
+
+function rowToMessage(row: MessageRow): ChatMessageItem {
+  return {
+    id: row.id,
+    booking_id: row.booking_id,
+    sender: row.sender,
+    body: row.body,
+    links: parseJsonArray<LinkAttachment>(row.links_json, []),
+    read_by_studio: row.read_by_studio,
+    created_at: row.created_at,
+  };
+}
+
+let schemaBootstrapped = false;
+
+async function ensureSchema(db: D1Database): Promise<void> {
+  if (schemaBootstrapped) return;
+
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      brand_name TEXT NOT NULL,
+      owner_name TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      whatsapp_display TEXT NOT NULL,
+      email TEXT NOT NULL,
+      city_es TEXT NOT NULL,
+      city_en TEXT NOT NULL,
+      instagram_url TEXT NOT NULL,
+      behance_url TEXT NOT NULL,
+      hero_greeting_es TEXT NOT NULL,
+      hero_greeting_en TEXT NOT NULL,
+      hero_name TEXT NOT NULL,
+      hero_bio_es TEXT NOT NULL,
+      hero_bio_en TEXT NOT NULL,
+      hero_cta_es TEXT NOT NULL,
+      hero_cta_en TEXT NOT NULL,
+      hero_video_url TEXT NOT NULL DEFAULT '',
+      marquee_headline_es TEXT NOT NULL,
+      marquee_headline_en TEXT NOT NULL,
+      marquee_sub_es TEXT NOT NULL,
+      marquee_sub_en TEXT NOT NULL,
+      availability_note_es TEXT NOT NULL,
+      availability_note_en TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      category TEXT NOT NULL CHECK (category IN ('web', 'video', 'identity', 'packaging')),
+      featured INTEGER NOT NULL DEFAULT 1,
+      published INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      title_es TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      year TEXT NOT NULL,
+      cover_image TEXT NOT NULL,
+      cover_image_sm TEXT NOT NULL,
+      video_url TEXT DEFAULT '',
+      live_url TEXT DEFAULT '',
+      problem_es TEXT NOT NULL,
+      problem_en TEXT NOT NULL,
+      solution_es TEXT NOT NULL,
+      solution_en TEXT NOT NULL,
+      result_es TEXT NOT NULL,
+      result_en TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS services (
+      id TEXT PRIMARY KEY,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      category TEXT NOT NULL,
+      title_es TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      note_es TEXT NOT NULL,
+      note_en TEXT NOT NULL,
+      price_hint_es TEXT DEFAULT '',
+      price_hint_en TEXT DEFAULT ''
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS plans (
+      id TEXT PRIMARY KEY,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      billing_kind TEXT NOT NULL CHECK (billing_kind IN ('one_time', 'monthly')),
+      is_popular INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      name_es TEXT NOT NULL,
+      name_en TEXT NOT NULL,
+      desc_es TEXT NOT NULL,
+      desc_en TEXT NOT NULL,
+      price_cop INTEGER NOT NULL,
+      price_usd INTEGER NOT NULL,
+      period_es TEXT NOT NULL,
+      period_en TEXT NOT NULL,
+      features_es TEXT NOT NULL,
+      features_en TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS availability_days (
+      date TEXT PRIMARY KEY,
+      status TEXT NOT NULL CHECK (status IN ('open', 'limited', 'booked')),
+      modes TEXT NOT NULL DEFAULT 'in_person,video',
+      slots TEXT NOT NULL DEFAULT '09:30,11:30,15:00,17:00',
+      note_es TEXT DEFAULT '',
+      note_en TEXT DEFAULT ''
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY,
+      access_token TEXT NOT NULL DEFAULT '',
+      client_name TEXT NOT NULL,
+      client_contact TEXT NOT NULL,
+      service_interest TEXT NOT NULL,
+      plan_name TEXT NOT NULL DEFAULT '',
+      meeting_mode TEXT NOT NULL CHECK (meeting_mode IN ('in_person', 'video')),
+      requested_date TEXT NOT NULL,
+      requested_slot TEXT NOT NULL,
+      budget_range TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      lang TEXT NOT NULL DEFAULT 'es',
+      status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'confirmed', 'completed', 'archived')),
+      payment_confirmed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS booking_messages (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL,
+      sender TEXT NOT NULL CHECK (sender IN ('client', 'studio')),
+      body TEXT NOT NULL,
+      links_json TEXT NOT NULL DEFAULT '[]',
+      read_by_studio INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+  ]);
+
+  // Idempotent column upgrades if tables already existed from earlier builds
+  const alterColumns = [
+    "ALTER TABLE bookings ADD COLUMN access_token TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE bookings ADD COLUMN plan_name TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE bookings ADD COLUMN payment_confirmed INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE site_settings ADD COLUMN hero_video_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN cloudinary_cloud TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN cloudinary_preset TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN bunny_library_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN bunny_cdn_host TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE projects ADD COLUMN show_in_hero INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN show_in_carousel INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN show_in_marquee INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN video_aspect TEXT NOT NULL DEFAULT '16:9'",
+  ];
+  for (const sql of alterColumns) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+      // Column already exists
+    }
+  }
+
+  const s = DEFAULT_SETTINGS;
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO site_settings (
+        id, brand_name, owner_name, whatsapp, whatsapp_display, email,
+        city_es, city_en, instagram_url, behance_url,
+        hero_greeting_es, hero_greeting_en, hero_name,
+        hero_bio_es, hero_bio_en, hero_cta_es, hero_cta_en, hero_video_url,
+        marquee_headline_es, marquee_headline_en,
+        marquee_sub_es, marquee_sub_en,
+        availability_note_es, availability_note_en
+      ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      s.brand_name, s.owner_name, s.whatsapp, s.whatsapp_display, s.email,
+      s.city_es, s.city_en, s.instagram_url, s.behance_url,
+      s.hero_greeting_es, s.hero_greeting_en, s.hero_name,
+      s.hero_bio_es, s.hero_bio_en, s.hero_cta_es, s.hero_cta_en, s.hero_video_url,
+      s.marquee_headline_es, s.marquee_headline_en,
+      s.marquee_sub_es, s.marquee_sub_en,
+      s.availability_note_es, s.availability_note_en
+    )
+    .run();
+
+  const projCount = await db.prepare("SELECT COUNT(*) as c FROM projects").first<{ c: number }>();
+  if (!projCount || projCount.c === 0) {
+    await db.batch(
+      DEFAULT_PROJECTS.map((p) =>
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO projects (
+              id, slug, category, featured, published, sort_order,
+              title_es, title_en, client_name, year,
+              cover_image, cover_image_sm, video_url, live_url,
+              problem_es, problem_en, solution_es, solution_en, result_es, result_en
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            p.id, p.slug, p.category, p.featured, p.published, p.sort_order,
+            p.title_es, p.title_en, p.client_name, p.year,
+            p.cover_image, p.cover_image_sm, p.video_url, p.live_url,
+            p.problem_es, p.problem_en, p.solution_es, p.solution_en, p.result_es, p.result_en
+          )
+      )
+    );
+  }
+
+  const srvCount = await db.prepare("SELECT COUNT(*) as c FROM services").first<{ c: number }>();
+  if (!srvCount || srvCount.c === 0) {
+    await db.batch(
+      DEFAULT_SERVICES.map((sv) =>
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO services (
+              id, sort_order, is_primary, category, title_es, title_en, note_es, note_en, price_hint_es, price_hint_en
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            sv.id, sv.sort_order, sv.is_primary, sv.category,
+            sv.title_es, sv.title_en, sv.note_es, sv.note_en,
+            sv.price_hint_es, sv.price_hint_en
+          )
+      )
+    );
+  }
+
+  const planCount = await db.prepare("SELECT COUNT(*) as c FROM plans").first<{ c: number }>();
+  if (!planCount || planCount.c === 0) {
+    await db.batch(
+      DEFAULT_PLANS.map((pl) =>
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO plans (
+              id, sort_order, billing_kind, is_popular, published,
+              name_es, name_en, desc_es, desc_en,
+              price_cop, price_usd, period_es, period_en, features_es, features_en
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            pl.id, pl.sort_order, pl.billing_kind, pl.is_popular, pl.published,
+            pl.name_es, pl.name_en, pl.desc_es, pl.desc_en,
+            pl.price_cop, pl.price_usd, pl.period_es, pl.period_en,
+            JSON.stringify(pl.features_es), JSON.stringify(pl.features_en)
+          )
+      )
+    );
+  }
+
+  schemaBootstrapped = true;
+}
+
+export async function getPortfolioData(includeUnpublished = false): Promise<PortfolioPayload> {
+  const db = getDB();
+  const defaultAvail = buildDefaultAvailability();
+
+  if (!db) {
+    return {
+      settings: DEFAULT_SETTINGS,
+      projects: DEFAULT_PROJECTS,
+      services: DEFAULT_SERVICES,
+      plans: DEFAULT_PLANS,
+      availability: defaultAvail,
+    };
+  }
+
+  try {
+    await ensureSchema(db);
+    const [settingsRow, projectsRes, servicesRes, plansRes, availRes] = await Promise.all([
+      db.prepare("SELECT * FROM site_settings WHERE id = 1").first<SiteSettings>(),
+      db
+        .prepare(
+          includeUnpublished
+            ? "SELECT * FROM projects ORDER BY sort_order ASC, created_at DESC"
+            : "SELECT * FROM projects WHERE published = 1 ORDER BY sort_order ASC, created_at DESC"
+        )
+        .all<ProjectItem>(),
+      db.prepare("SELECT * FROM services ORDER BY sort_order ASC").all<ServiceItem>(),
+      db
+        .prepare(
+          includeUnpublished
+            ? "SELECT * FROM plans ORDER BY sort_order ASC"
+            : "SELECT * FROM plans WHERE published = 1 ORDER BY sort_order ASC"
+        )
+        .all<PlanRow>(),
+      db.prepare("SELECT * FROM availability_days ORDER BY date ASC").all<AvailabilityDay>(),
+    ]);
+
+    const availMap = new Map<string, AvailabilityDay>();
+    for (const day of defaultAvail) availMap.set(day.date, day);
+    for (const row of availRes.results ?? []) availMap.set(row.date, row);
+
+    const mergedAvailability = Array.from(availMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date)
+    );
+
+    const mergedSettings: SiteSettings = settingsRow
+      ? { ...DEFAULT_SETTINGS, ...settingsRow }
+      : { ...DEFAULT_SETTINGS };
+
+    if (!includeUnpublished) {
+      // Never expose admin-only media uploader identifiers in public payloads
+      delete mergedSettings.cloudinary_cloud;
+      delete mergedSettings.cloudinary_preset;
+      delete mergedSettings.bunny_library_id;
+      delete mergedSettings.bunny_cdn_host;
+    }
+
+    return {
+      settings: mergedSettings,
+      projects:
+        projectsRes.results && projectsRes.results.length > 0
+          ? projectsRes.results
+          : DEFAULT_PROJECTS,
+      services:
+        servicesRes.results && servicesRes.results.length > 0
+          ? servicesRes.results
+          : DEFAULT_SERVICES,
+      plans:
+        plansRes.results && plansRes.results.length > 0
+          ? plansRes.results.map(rowToPlan)
+          : DEFAULT_PLANS,
+      availability: mergedAvailability,
+    };
+  } catch (err) {
+    console.error(JSON.stringify({ event: "db_read_fallback", error: String(err) }));
+    return {
+      settings: DEFAULT_SETTINGS,
+      projects: DEFAULT_PROJECTS,
+      services: DEFAULT_SERVICES,
+      plans: DEFAULT_PLANS,
+      availability: defaultAvail,
+    };
+  }
+}
+
+export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const current = (await getPortfolioData(true)).settings;
+  const next: SiteSettings = { ...current, ...input };
+
+  await db
+    .prepare(
+      `UPDATE site_settings SET
+        brand_name = ?, owner_name = ?, whatsapp = ?, whatsapp_display = ?,
+        email = ?, city_es = ?, city_en = ?, instagram_url = ?, behance_url = ?,
+        hero_greeting_es = ?, hero_greeting_en = ?, hero_name = ?,
+        hero_bio_es = ?, hero_bio_en = ?, hero_cta_es = ?, hero_cta_en = ?, hero_video_url = ?,
+        marquee_headline_es = ?, marquee_headline_en = ?,
+        marquee_sub_es = ?, marquee_sub_en = ?,
+        availability_note_es = ?, availability_note_en = ?,
+        cloudinary_cloud = ?, cloudinary_preset = ?,
+        bunny_library_id = ?, bunny_cdn_host = ?,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = 1`
+    )
+    .bind(
+      next.brand_name,
+      next.owner_name,
+      next.whatsapp.replace(/[^\d]/g, ""),
+      next.whatsapp_display,
+      next.email,
+      next.city_es,
+      next.city_en,
+      next.instagram_url,
+      next.behance_url,
+      next.hero_greeting_es,
+      next.hero_greeting_en,
+      next.hero_name,
+      next.hero_bio_es,
+      next.hero_bio_en,
+      next.hero_cta_es,
+      next.hero_cta_en,
+      next.hero_video_url || "",
+      next.marquee_headline_es,
+      next.marquee_headline_en,
+      next.marquee_sub_es,
+      next.marquee_sub_en,
+      next.availability_note_es,
+      next.availability_note_en,
+      (next.cloudinary_cloud || "").trim(),
+      (next.cloudinary_preset || "").trim(),
+      (next.bunny_library_id || "").trim(),
+      (next.bunny_cdn_host || "").trim()
+    )
+    .run();
+
+  return next;
+}
+
+export async function upsertProject(input: Partial<ProjectItem>): Promise<ProjectItem> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const id = input.id?.trim() || `proj-${crypto.randomUUID().slice(0, 8)}`;
+  const rawSlug =
+    input.slug?.trim() ||
+    (input.title_es || "proyecto")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") ||
+    id;
+
+  const validCat: ProjectCategory =
+    input.category === "web" ||
+    input.category === "video" ||
+    input.category === "identity" ||
+    input.category === "packaging"
+      ? input.category
+      : "web";
+
+  const cover = input.cover_image?.trim() || "/media/projects/web-showcase-1.webp";
+  const coverSm = input.cover_image_sm?.trim() || cover;
+
+  const item: ProjectItem = {
+    id,
+    slug: rawSlug,
+    category: validCat,
+    featured: input.featured ? 1 : 0,
+    published: input.published === 0 ? 0 : 1,
+    sort_order: Number(input.sort_order ?? 10) || 10,
+    show_in_hero: input.show_in_hero === 0 ? 0 : 1,
+    show_in_carousel: input.show_in_carousel === 0 ? 0 : 1,
+    show_in_marquee: input.show_in_marquee === 0 ? 0 : 1,
+    video_aspect: input.video_aspect === "9:16" ? "9:16" : "16:9",
+    title_es: (input.title_es || "Nuevo Proyecto").trim(),
+    title_en: (input.title_en || input.title_es || "New Project").trim(),
+    client_name: (input.client_name || "Johelo Client").trim(),
+    year: (input.year || String(new Date().getFullYear())).trim(),
+    cover_image: cover,
+    cover_image_sm: coverSm,
+    video_url: (input.video_url || "").trim(),
+    live_url: (input.live_url || "").trim(),
+    problem_es: (input.problem_es || "").trim(),
+    problem_en: (input.problem_en || input.problem_es || "").trim(),
+    solution_es: (input.solution_es || "").trim(),
+    solution_en: (input.solution_en || input.solution_es || "").trim(),
+    result_es: (input.result_es || "").trim(),
+    result_en: (input.result_en || input.result_es || "").trim(),
+  };
+
+  await db
+    .prepare(
+      `INSERT INTO projects (
+        id, slug, category, featured, published, sort_order,
+        show_in_hero, show_in_carousel, show_in_marquee, video_aspect,
+        title_es, title_en, client_name, year,
+        cover_image, cover_image_sm, video_url, live_url,
+        problem_es, problem_en, solution_es, solution_en, result_es, result_en
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        slug = excluded.slug,
+        category = excluded.category,
+        featured = excluded.featured,
+        published = excluded.published,
+        sort_order = excluded.sort_order,
+        show_in_hero = excluded.show_in_hero,
+        show_in_carousel = excluded.show_in_carousel,
+        show_in_marquee = excluded.show_in_marquee,
+        video_aspect = excluded.video_aspect,
+        title_es = excluded.title_es,
+        title_en = excluded.title_en,
+        client_name = excluded.client_name,
+        year = excluded.year,
+        cover_image = excluded.cover_image,
+        cover_image_sm = excluded.cover_image_sm,
+        video_url = excluded.video_url,
+        live_url = excluded.live_url,
+        problem_es = excluded.problem_es,
+        problem_en = excluded.problem_en,
+        solution_es = excluded.solution_es,
+        solution_en = excluded.solution_en,
+        result_es = excluded.result_es,
+        result_en = excluded.result_en`
+    )
+    .bind(
+      item.id, item.slug, item.category, item.featured, item.published, item.sort_order,
+      item.show_in_hero, item.show_in_carousel, item.show_in_marquee, item.video_aspect,
+      item.title_es, item.title_en, item.client_name, item.year,
+      item.cover_image, item.cover_image_sm, item.video_url, item.live_url,
+      item.problem_es, item.problem_en, item.solution_es, item.solution_en, item.result_es, item.result_en
+    )
+    .run();
+
+  return item;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.prepare("DELETE FROM projects WHERE id = ?").bind(id).run();
+}
+
+export async function upsertPlan(input: Partial<PlanItem>): Promise<PlanItem> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const id = input.id?.trim() || `plan-${crypto.randomUUID().slice(0, 8)}`;
+  const billing_kind: PlanBillingKind = input.billing_kind === "monthly" ? "monthly" : "one_time";
+
+  const item: PlanItem = {
+    id,
+    sort_order: Number(input.sort_order ?? 10) || 10,
+    billing_kind,
+    is_popular: input.is_popular ? 1 : 0,
+    published: input.published === 0 ? 0 : 1,
+    name_es: (input.name_es || "Nuevo Plan").trim(),
+    name_en: (input.name_en || input.name_es || "New Plan").trim(),
+    desc_es: (input.desc_es || "").trim(),
+    desc_en: (input.desc_en || input.desc_es || "").trim(),
+    price_cop: Math.max(0, Math.round(Number(input.price_cop ?? 700000))),
+    price_usd: Math.max(0, Math.round(Number(input.price_usd ?? 200))),
+    period_es: (input.period_es || (billing_kind === "monthly" ? "mes aprox." : "pago único aprox.")).trim(),
+    period_en: (input.period_en || (billing_kind === "monthly" ? "approx. / month" : "approx. one-time")).trim(),
+    features_es: Array.isArray(input.features_es) ? input.features_es.filter(Boolean) : [],
+    features_en: Array.isArray(input.features_en) ? input.features_en.filter(Boolean) : [],
+  };
+
+  await db
+    .prepare(
+      `INSERT INTO plans (
+        id, sort_order, billing_kind, is_popular, published,
+        name_es, name_en, desc_es, desc_en,
+        price_cop, price_usd, period_es, period_en, features_es, features_en
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        sort_order = excluded.sort_order,
+        billing_kind = excluded.billing_kind,
+        is_popular = excluded.is_popular,
+        published = excluded.published,
+        name_es = excluded.name_es,
+        name_en = excluded.name_en,
+        desc_es = excluded.desc_es,
+        desc_en = excluded.desc_en,
+        price_cop = excluded.price_cop,
+        price_usd = excluded.price_usd,
+        period_es = excluded.period_es,
+        period_en = excluded.period_en,
+        features_es = excluded.features_es,
+        features_en = excluded.features_en`
+    )
+    .bind(
+      item.id, item.sort_order, item.billing_kind, item.is_popular, item.published,
+      item.name_es, item.name_en, item.desc_es, item.desc_en,
+      item.price_cop, item.price_usd, item.period_es, item.period_en,
+      JSON.stringify(item.features_es), JSON.stringify(item.features_en)
+    )
+    .run();
+
+  return item;
+}
+
+export async function deletePlan(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.prepare("DELETE FROM plans WHERE id = ?").bind(id).run();
+}
+
+export async function upsertService(input: Partial<ServiceItem>): Promise<ServiceItem> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const id = input.id?.trim() || `srv-${crypto.randomUUID().slice(0, 8)}`;
+  const validCat: ProjectCategory =
+    input.category === "web" ||
+    input.category === "video" ||
+    input.category === "identity" ||
+    input.category === "packaging"
+      ? input.category
+      : "web";
+
+  const item: ServiceItem = {
+    id,
+    sort_order: Number(input.sort_order ?? 10) || 10,
+    is_primary: input.is_primary ? 1 : 0,
+    category: validCat,
+    title_es: (input.title_es || "Servicio").trim(),
+    title_en: (input.title_en || input.title_es || "Service").trim(),
+    note_es: (input.note_es || "").trim(),
+    note_en: (input.note_en || input.note_es || "").trim(),
+    price_hint_es: (input.price_hint_es || "").trim(),
+    price_hint_en: (input.price_hint_en || input.price_hint_es || "").trim(),
+  };
+
+  await db
+    .prepare(
+      `INSERT INTO services (
+        id, sort_order, is_primary, category, title_es, title_en, note_es, note_en, price_hint_es, price_hint_en
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        sort_order = excluded.sort_order,
+        is_primary = excluded.is_primary,
+        category = excluded.category,
+        title_es = excluded.title_es,
+        title_en = excluded.title_en,
+        note_es = excluded.note_es,
+        note_en = excluded.note_en,
+        price_hint_es = excluded.price_hint_es,
+        price_hint_en = excluded.price_hint_en`
+    )
+    .bind(
+      item.id, item.sort_order, item.is_primary, item.category,
+      item.title_es, item.title_en, item.note_es, item.note_en,
+      item.price_hint_es, item.price_hint_en
+    )
+    .run();
+
+  return item;
+}
+
+export async function upsertAvailabilityDay(day: AvailabilityDay): Promise<AvailabilityDay> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  await db
+    .prepare(
+      `INSERT INTO availability_days (date, status, modes, slots, note_es, note_en)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(date) DO UPDATE SET
+         status = excluded.status,
+         modes = excluded.modes,
+         slots = excluded.slots,
+         note_es = excluded.note_es,
+         note_en = excluded.note_en`
+    )
+    .bind(day.date, day.status, day.modes, day.slots, day.note_es, day.note_en)
+    .run();
+
+  return day;
+}
+
+function generateAccessToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createBooking(input: {
+  client_name: string;
+  client_contact: string;
+  service_interest: string;
+  plan_name?: string;
+  meeting_mode: MeetingMode;
+  requested_date: string;
+  requested_slot: string;
+  budget_range?: string;
+  notes?: string;
+  lang?: "es" | "en";
+}): Promise<BookingItem> {
+  const db = getDB();
+  const id = `bk-${crypto.randomUUID().slice(0, 10)}`;
+  const access_token = generateAccessToken();
+  const now = new Date().toISOString();
+
+  const item: BookingItem = {
+    id,
+    access_token,
+    client_name: input.client_name.trim().slice(0, 120),
+    client_contact: input.client_contact.trim().slice(0, 120),
+    service_interest: input.service_interest.trim().slice(0, 120),
+    plan_name: (input.plan_name || "").trim().slice(0, 120),
+    meeting_mode: input.meeting_mode === "in_person" ? "in_person" : "video",
+    requested_date: input.requested_date.trim().slice(0, 20),
+    requested_slot: input.requested_slot.trim().slice(0, 20),
+    budget_range: (input.budget_range || "").trim().slice(0, 80),
+    notes: (input.notes || "").trim().slice(0, 800),
+    lang: input.lang === "en" ? "en" : "es",
+    status: "new",
+    payment_confirmed: 0,
+    created_at: now,
+  };
+
+  if (db) {
+    await ensureSchema(db);
+    await db
+      .prepare(
+        `INSERT INTO bookings (
+          id, access_token, client_name, client_contact, service_interest, plan_name,
+          meeting_mode, requested_date, requested_slot, budget_range, notes, lang, status, payment_confirmed
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
+      )
+      .bind(
+        item.id,
+        item.access_token,
+        item.client_name,
+        item.client_contact,
+        item.service_interest,
+        item.plan_name,
+        item.meeting_mode,
+        item.requested_date,
+        item.requested_slot,
+        item.budget_range,
+        item.notes,
+        item.lang,
+        item.status
+      )
+      .run();
+
+    // Seed welcome + initial client brief into the internal chat thread
+    const welcomeText =
+      item.lang === "en"
+        ? `Hey ${item.client_name}! Your request for ${item.requested_date} at ${item.requested_slot} is saved. Drop reference links, videos, or extra details right here and I'll reply directly.`
+        : `¡Hola ${item.client_name}! Tu cita para el ${item.requested_date} a las ${item.requested_slot} quedó registrada. Puedes dejar aquí enlaces de referencia, videos o detalles extra de tu idea y te respondo por este mismo medio.`;
+
+    await addBookingMessage({
+      booking_id: item.id,
+      sender: "studio",
+      body: welcomeText,
+      links: [],
+    });
+
+    if (item.notes) {
+      await addBookingMessage({
+        booking_id: item.id,
+        sender: "client",
+        body: item.notes,
+        links: [],
+      });
+    }
+  }
+
+  return item;
+}
+
+export async function getBookingByIdAndToken(
+  id: string,
+  token: string
+): Promise<BookingItem | null> {
+  const db = getDB();
+  if (!db || !id || !token) return null;
+  await ensureSchema(db);
+  const row = await db
+    .prepare("SELECT * FROM bookings WHERE id = ? AND access_token = ?")
+    .bind(id, token)
+    .first<BookingItem>();
+  return row ?? null;
+}
+
+export async function getBookingById(id: string): Promise<BookingItem | null> {
+  const db = getDB();
+  if (!db || !id) return null;
+  await ensureSchema(db);
+  const row = await db
+    .prepare("SELECT * FROM bookings WHERE id = ?")
+    .bind(id)
+    .first<BookingItem>();
+  return row ?? null;
+}
+
+export async function listBookings(): Promise<BookingItem[]> {
+  const db = getDB();
+  if (!db) return [];
+  await ensureSchema(db);
+  const res = await db
+    .prepare(
+      `SELECT b.*,
+        (SELECT COUNT(*) FROM booking_messages m WHERE m.booking_id = b.id AND m.sender = 'client' AND m.read_by_studio = 0) AS unread_count
+       FROM bookings b
+       ORDER BY b.created_at DESC
+       LIMIT 100`
+    )
+    .all<BookingItem>();
+  return res.results ?? [];
+}
+
+export async function updateBooking(
+  id: string,
+  patch: { status?: BookingStatus; payment_confirmed?: number }
+): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  if (patch.status !== undefined && patch.payment_confirmed !== undefined) {
+    await db
+      .prepare("UPDATE bookings SET status = ?, payment_confirmed = ? WHERE id = ?")
+      .bind(patch.status, patch.payment_confirmed ? 1 : 0, id)
+      .run();
+  } else if (patch.status !== undefined) {
+    await db.prepare("UPDATE bookings SET status = ? WHERE id = ?").bind(patch.status, id).run();
+  } else if (patch.payment_confirmed !== undefined) {
+    await db
+      .prepare("UPDATE bookings SET payment_confirmed = ? WHERE id = ?")
+      .bind(patch.payment_confirmed ? 1 : 0, id)
+      .run();
+  }
+}
+
+export async function listBookingMessages(bookingId: string): Promise<ChatMessageItem[]> {
+  const db = getDB();
+  if (!db) return [];
+  await ensureSchema(db);
+  const res = await db
+    .prepare(
+      "SELECT * FROM booking_messages WHERE booking_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 200"
+    )
+    .bind(bookingId)
+    .all<MessageRow>();
+  return (res.results ?? []).map(rowToMessage);
+}
+
+export async function addBookingMessage(input: {
+  booking_id: string;
+  sender: "client" | "studio";
+  body: string;
+  links: LinkAttachment[];
+}): Promise<ChatMessageItem> {
+  const db = getDB();
+  const id = `msg-${crypto.randomUUID().slice(0, 10)}`;
+  const now = new Date().toISOString();
+  const readByStudio = input.sender === "studio" ? 1 : 0;
+
+  const item: ChatMessageItem = {
+    id,
+    booking_id: input.booking_id,
+    sender: input.sender,
+    body: input.body.trim().slice(0, 2000),
+    links: input.links,
+    read_by_studio: readByStudio,
+    created_at: now,
+  };
+
+  if (db) {
+    await ensureSchema(db);
+    await db
+      .prepare(
+        `INSERT INTO booking_messages (id, booking_id, sender, body, links_json, read_by_studio)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        item.id,
+        item.booking_id,
+        item.sender,
+        item.body,
+        JSON.stringify(item.links),
+        item.read_by_studio
+      )
+      .run();
+  }
+
+  return item;
+}
+
+export async function markBookingMessagesRead(bookingId: string): Promise<void> {
+  const db = getDB();
+  if (!db) return;
+  await ensureSchema(db);
+  await db
+    .prepare("UPDATE booking_messages SET read_by_studio = 1 WHERE booking_id = ? AND sender = 'client'")
+    .bind(bookingId)
+    .run();
+}
