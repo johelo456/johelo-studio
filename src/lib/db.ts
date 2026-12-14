@@ -234,6 +234,10 @@ async function ensureSchema(db: D1Database): Promise<void> {
     "ALTER TABLE site_settings ADD COLUMN cloudinary_preset TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE site_settings ADD COLUMN bunny_library_id TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE site_settings ADD COLUMN bunny_cdn_host TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN gcal_webhook_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN gcal_webhook_secret TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE bookings ADD COLUMN gcal_event_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE bookings ADD COLUMN gcal_sync_status TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE projects ADD COLUMN show_in_hero INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN show_in_carousel INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN show_in_marquee INTEGER NOT NULL DEFAULT 1",
@@ -387,11 +391,13 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
       : { ...DEFAULT_SETTINGS };
 
     if (!includeUnpublished) {
-      // Never expose admin-only media uploader identifiers in public payloads
+      // Never expose admin-only media uploader or calendar webhook secrets in public payloads
       delete mergedSettings.cloudinary_cloud;
       delete mergedSettings.cloudinary_preset;
       delete mergedSettings.bunny_library_id;
       delete mergedSettings.bunny_cdn_host;
+      delete mergedSettings.gcal_webhook_url;
+      delete mergedSettings.gcal_webhook_secret;
     }
 
     return {
@@ -442,6 +448,7 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
         availability_note_es = ?, availability_note_en = ?,
         cloudinary_cloud = ?, cloudinary_preset = ?,
         bunny_library_id = ?, bunny_cdn_host = ?,
+        gcal_webhook_url = ?, gcal_webhook_secret = ?,
         updated_at = CURRENT_TIMESTAMP
        WHERE id = 1`
     )
@@ -472,7 +479,9 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
       (next.cloudinary_cloud || "").trim(),
       (next.cloudinary_preset || "").trim(),
       (next.bunny_library_id || "").trim(),
-      (next.bunny_cdn_host || "").trim()
+      (next.bunny_cdn_host || "").trim(),
+      (next.gcal_webhook_url || "").trim(),
+      (next.gcal_webhook_secret || "").trim()
     )
     .run();
 
@@ -956,6 +965,19 @@ export async function markBookingMessagesRead(bookingId: string): Promise<void> 
   await db
     .prepare("UPDATE booking_messages SET read_by_studio = 1 WHERE booking_id = ? AND sender = 'client'")
     .bind(bookingId)
+    .run();
+}
+
+export async function updateBookingCalendarSync(
+  id: string,
+  sync: { gcal_event_id?: string; gcal_sync_status: "" | "synced" | "skipped" | "error" }
+): Promise<void> {
+  const db = getDB();
+  if (!db) return;
+  await ensureSchema(db);
+  await db
+    .prepare("UPDATE bookings SET gcal_event_id = ?, gcal_sync_status = ? WHERE id = ?")
+    .bind(sync.gcal_event_id ?? "", sync.gcal_sync_status, id)
     .run();
 }
 

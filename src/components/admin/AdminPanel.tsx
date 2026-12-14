@@ -61,6 +61,7 @@ import {
   type CorbelTheme,
 } from "./corbel-primitives";
 import { uploadToCloudinaryDirect } from "@/lib/external-video";
+import { buildGoogleAppsScriptCode } from "@/lib/google-calendar";
 import { formatISODate } from "@/lib/default-data";
 import { parseVideoUrl } from "@/lib/i18n";
 import type {
@@ -178,6 +179,15 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
   const [pwShow, setPwShow] = useState(false);
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState("");
+
+  // Google Calendar webhook sync state
+  const [gcalTesting, setGcalTesting] = useState(false);
+  const [gcalTestResult, setGcalTestResult] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+  const [showGcalGuide, setShowGcalGuide] = useState(false);
+  const [gcalSyncingId, setGcalSyncingId] = useState<string | null>(null);
 
   // Dedicated Showreel Manager state (Cambiar / Subir / Quitar en 1 clic!)
   const [heroUrlDraft, setHeroUrlDraft] = useState("");
@@ -665,6 +675,88 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
       setPwError("Error de conexión al actualizar la contraseña.");
     } finally {
       setPwSaving(false);
+    }
+  };
+
+  const handleGenerateGcalSecret = () => {
+    if (!data) return;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const token = "jh_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    setData({
+      ...data,
+      settings: { ...data.settings, gcal_webhook_secret: token },
+    });
+    setShowGcalGuide(true);
+    notify("Token secreto generado. Copia el código y pégalo en script.google.com.");
+  };
+
+  const handleTestAndSaveGcal = async () => {
+    if (!data) return;
+    const url = (data.settings.gcal_webhook_url || "").trim();
+    const secret = (data.settings.gcal_webhook_secret || "").trim();
+    setGcalTesting(true);
+    setGcalTestResult(null);
+    try {
+      const saveRes = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data.settings,
+          gcal_webhook_url: url,
+          gcal_webhook_secret: secret,
+          hero_video_url: heroUrlDraft.trim(),
+        }),
+      });
+      if (!saveRes.ok) {
+        setGcalTestResult({ ok: false, msg: "No se pudieron guardar los ajustes." });
+        return;
+      }
+
+      const res = await fetch("/api/admin/gcal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test", webhookUrl: url, webhookSecret: secret }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        calendarName?: string;
+        timeZone?: string;
+        error?: string;
+      };
+      if (res.ok && json.ok) {
+        const msg = `Conectado a «${json.calendarName || "Google Calendar"}» (${json.timeZone || "America/Bogota"}).`;
+        setGcalTestResult({ ok: true, msg });
+        notify("Google Calendar conectado y verificado.");
+      } else {
+        setGcalTestResult({
+          ok: false,
+          msg: json.error || "No se pudo verificar el enlace de Apps Script.",
+        });
+      }
+    } catch {
+      setGcalTestResult({ ok: false, msg: "Error de conexión probando Google Calendar." });
+    } finally {
+      setGcalTesting(false);
+    }
+  };
+
+  const handleSyncBookingToGcal = async (bookingId: string) => {
+    setGcalSyncingId(bookingId);
+    try {
+      const res = await fetch("/api/admin/gcal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync", bookingId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.ok && json.ok) {
+        notify("Cita registrada en tu Google Calendar.");
+        await fetchDashboard(true);
+      } else {
+        notify(json.error || "No se pudo enviar a Google Calendar.");
+      }
+    } finally {
+      setGcalSyncingId(null);
     }
   };
 
@@ -1294,6 +1386,26 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                                       </>
                                     )}
                                   </button>
+
+                                  {activeBooking.gcal_sync_status === "synced" ? (
+                                    <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--cb-up-soft)] px-3 text-xs font-bold text-[var(--cb-up)]">
+                                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                                      En Google Calendar
+                                    </span>
+                                  ) : /^\d{4}-\d{2}-\d{2}$/.test(activeBooking.requested_date) ? (
+                                    <button
+                                      type="button"
+                                      disabled={gcalSyncingId === activeBooking.id}
+                                      onClick={() => handleSyncBookingToGcal(activeBooking.id)}
+                                      className="cb-btn cb-btn-sm"
+                                      title="Enviar esta cita a tu Google Calendar"
+                                    >
+                                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                                      {gcalSyncingId === activeBooking.id
+                                        ? "Sincronizando…"
+                                        : "Enviar a Google Calendar"}
+                                    </button>
+                                  ) : null}
 
                                   <button
                                     type="button"
@@ -2204,8 +2316,192 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                         </ol>
                       </CorbelLand>
 
-                      {/* Card 3: Contact, Socials & Hero Copy */}
+                      {/* Card 3: Google Calendar Automatic Sync (Apps Script Bridge — $0, never expires!) */}
                       <CorbelLand i={2} className="cb-pane space-y-4 p-6">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <span className="grid h-10 w-10 flex-none place-items-center rounded-2xl bg-[var(--cb-primary-soft)] text-[var(--cb-primary-ink)]">
+                              <Calendar className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <h2 className="m-0 text-base font-bold">
+                                Google Calendar automático ($0 · Nunca vence)
+                              </h2>
+                              <p className="cb-muted m-0 mt-0.5 text-xs leading-relaxed">
+                                Cada cita que agenden en <code>johelostudio.com/agendar</code> se
+                                guarda sola en tu Google Calendar personal con recordatorios (30 y
+                                10 min antes) y se borra si la eliminas aquí.
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold ${
+                              Boolean(
+                                data.settings.gcal_webhook_url?.trim() &&
+                                  data.settings.gcal_webhook_secret?.trim()
+                              )
+                                ? "bg-[var(--cb-up-soft)] text-[var(--cb-up)]"
+                                : "bg-[var(--cb-warn-soft)] text-[var(--cb-warn)]"
+                            }`}
+                          >
+                            {Boolean(
+                              data.settings.gcal_webhook_url?.trim() &&
+                                data.settings.gcal_webhook_secret?.trim()
+                            )
+                              ? "Configurado"
+                              : "Sin conectar aún"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">
+                              URL de tu Web App (Google Apps Script)
+                            </span>
+                            <input
+                              value={data.settings.gcal_webhook_url || ""}
+                              onChange={(e) =>
+                                setData({
+                                  ...data,
+                                  settings: {
+                                    ...data.settings,
+                                    gcal_webhook_url: e.target.value,
+                                  },
+                                })
+                              }
+                              placeholder="https://script.google.com/macros/s/.../exec"
+                              className="cb-input"
+                            />
+                          </label>
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">
+                              Token secreto compartido
+                            </span>
+                            <div className="flex gap-2">
+                              <input
+                                value={data.settings.gcal_webhook_secret || ""}
+                                onChange={(e) =>
+                                  setData({
+                                    ...data,
+                                    settings: {
+                                      ...data.settings,
+                                      gcal_webhook_secret: e.target.value,
+                                    },
+                                  })
+                                }
+                                placeholder="Pulsa Generar token →"
+                                className="cb-input flex-1"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleGenerateGcalSecret}
+                                className="cb-btn cb-btn-sm shrink-0"
+                              >
+                                Generar
+                              </button>
+                            </div>
+                          </label>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={gcalTesting}
+                            onClick={handleTestAndSaveGcal}
+                            className="cb-btn cb-btn-accent cb-btn-sm"
+                          >
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            {gcalTesting ? "Probando conexión…" : "Guardar y probar conexión"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowGcalGuide((v) => !v)}
+                            className="cb-btn cb-btn-sm"
+                          >
+                            {showGcalGuide
+                              ? "Ocultar guía y código"
+                              : "Ver código y pasos (2 min)"}
+                          </button>
+                        </div>
+
+                        {gcalTestResult && (
+                          <p
+                            className={`m-0 rounded-xl px-3 py-2 text-xs font-bold ${
+                              gcalTestResult.ok
+                                ? "bg-[var(--cb-up-soft)] text-[var(--cb-up)]"
+                                : "bg-[var(--cb-down-soft)] text-[var(--cb-down)]"
+                            }`}
+                          >
+                            {gcalTestResult.msg}
+                          </p>
+                        )}
+
+                        {showGcalGuide && (
+                          <div className="cb-well space-y-3 rounded-2xl p-4 text-xs">
+                            <ol className="cb-muted m-0 list-decimal space-y-1.5 pl-5 leading-relaxed">
+                              <li>
+                                Pulsa <strong>Generar</strong> arriba (si aún no tienes token) y
+                                luego <strong>Copiar código</strong> abajo.
+                              </li>
+                              <li>
+                                Abre{" "}
+                                <a
+                                  href="https://script.google.com/home/start"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-bold text-[var(--cb-primary-ink)] underline"
+                                >
+                                  script.google.com
+                                </a>{" "}
+                                con tu cuenta <strong>johelo156@gmail.com</strong> →{" "}
+                                <strong>Nuevo proyecto</strong> → borra lo que aparece y pega este
+                                código.
+                              </li>
+                              <li>
+                                Pulsa <strong>Implementar → Nueva implementación</strong> → tipo{" "}
+                                <strong>Aplicación web</strong> → Ejecutar como:{" "}
+                                <strong>Yo</strong> → Quién tiene acceso:{" "}
+                                <strong>Cualquier persona</strong> → <strong>Implementar</strong> y
+                                autoriza tu calendario.
+                              </li>
+                              <li>
+                                Copia la URL que termina en <code>/exec</code>, pégala arriba y
+                                pulsa <strong>Guardar y probar conexión</strong>.
+                              </li>
+                            </ol>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="cb-faint font-mono text-[11px]">
+                                Código listo con tu token secreto:
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyText(
+                                    "gcal-script",
+                                    buildGoogleAppsScriptCode(
+                                      data.settings.gcal_webhook_secret || ""
+                                    ),
+                                    "Código de Apps Script"
+                                  )
+                                }
+                                className="cb-btn cb-btn-ink cb-btn-sm"
+                              >
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                {copiedKey === "gcal-script" ? "¡Copiado!" : "Copiar código"}
+                              </button>
+                            </div>
+
+                            <pre className="cb-scroll m-0 max-h-56 overflow-auto rounded-xl bg-black/80 p-3 font-mono text-[11px] leading-relaxed text-[#f5efe4]">
+                              {buildGoogleAppsScriptCode(data.settings.gcal_webhook_secret || "")}
+                            </pre>
+                          </div>
+                        )}
+                      </CorbelLand>
+
+                      {/* Card 4: Contact, Socials & Hero Copy */}
+                      <CorbelLand i={3} className="cb-pane space-y-4 p-6">
                         <h2 className="m-0 text-base font-bold">Contacto, WhatsApp y Portada</h2>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

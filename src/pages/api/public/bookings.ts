@@ -1,5 +1,9 @@
 import type { APIRoute } from "astro";
-import { createBooking } from "@/lib/db";
+import { createBooking, getPortfolioData, updateBookingCalendarSync } from "@/lib/db";
+import {
+  buildClientGoogleCalendarUrl,
+  syncBookingToGoogleCalendar,
+} from "@/lib/google-calendar";
 import { checkRateLimit, getClientIp, recordRateLimitHit } from "@/lib/rate-limit";
 
 export const POST: APIRoute = async ({ request }) => {
@@ -67,13 +71,31 @@ export const POST: APIRoute = async ({ request }) => {
     });
 
     // Private room URL where client can continue chatting & dropping reference links
+    const origin = new URL(request.url).origin;
     const chatUrl = `/cita/${booking.id}?k=${booking.access_token}`;
+    const fullRoomUrl = `${origin}${chatUrl}`;
+    const clientCalendarUrl = buildClientGoogleCalendarUrl(booking, fullRoomUrl);
+
+    // Sync immediately to Joel's personal Google Calendar (never blocks booking if unconfigured/offline)
+    try {
+      const portfolio = await getPortfolioData(true);
+      const syncRes = await syncBookingToGoogleCalendar(booking, portfolio.settings, origin);
+      if (syncRes.status !== "skipped") {
+        await updateBookingCalendarSync(booking.id, {
+          gcal_event_id: syncRes.eventId || "",
+          gcal_sync_status: syncRes.status,
+        });
+      }
+    } catch (syncErr) {
+      console.error(JSON.stringify({ event: "gcal_sync_error", error: String(syncErr) }));
+    }
 
     return new Response(
       JSON.stringify({
         ok: true,
         bookingId: booking.id,
         chatUrl,
+        calendarUrl: clientCalendarUrl,
       }),
       {
         status: 201,

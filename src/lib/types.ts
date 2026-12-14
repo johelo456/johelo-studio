@@ -30,6 +30,8 @@ export interface SiteSettings {
   cloudinary_preset?: string;
   bunny_library_id?: string;
   bunny_cdn_host?: string;
+  gcal_webhook_url?: string;
+  gcal_webhook_secret?: string;
 }
 
 export type VideoAspect = "16:9" | "9:16";
@@ -123,6 +125,8 @@ export interface BookingItem {
   lang: Lang;
   status: BookingStatus;
   payment_confirmed: number; // 0 = internal chat only, 1 = unlocks direct WhatsApp
+  gcal_event_id?: string;
+  gcal_sync_status?: "" | "synced" | "skipped" | "error";
   unread_count?: number;
   created_at: string;
 }

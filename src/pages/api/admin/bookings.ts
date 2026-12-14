@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { isAdminAuthenticated, unauthorizedJson } from "@/lib/auth";
-import { deleteBooking, updateBooking } from "@/lib/db";
+import { deleteBooking, getBookingById, getPortfolioData, updateBooking } from "@/lib/db";
+import { deleteGoogleCalendarEvent } from "@/lib/google-calendar";
 import type { BookingStatus } from "@/lib/types";
 
 export const PATCH: APIRoute = async ({ request }) => {
@@ -53,6 +54,15 @@ export const DELETE: APIRoute = async ({ request }) => {
         status: 400,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
+    }
+    const existing = await getBookingById(id);
+    if (existing?.gcal_event_id) {
+      try {
+        const portfolio = await getPortfolioData(true);
+        await deleteGoogleCalendarEvent(existing.gcal_event_id, portfolio.settings);
+      } catch {
+        // Never block Habeas Data deletion if Google Calendar webhook fails
+      }
     }
     await deleteBooking(id);
     return new Response(JSON.stringify({ ok: true }), {

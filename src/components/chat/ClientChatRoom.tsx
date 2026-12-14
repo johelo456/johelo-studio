@@ -36,6 +36,7 @@ interface ClientChatRoomProps {
   token: string;
   initialMessages: ChatMessageItem[];
   initialWhatsappUrl: string | null;
+  calendarUrl?: string | null;
 }
 
 export function ClientChatRoom({
@@ -43,6 +44,7 @@ export function ClientChatRoom({
   token,
   initialMessages,
   initialWhatsappUrl,
+  calendarUrl = null,
 }: ClientChatRoomProps) {
   const [booking, setBooking] = useState<ClientBookingView>(initialBooking);
   const [messages, setMessages] = useState<ChatMessageItem[]>(initialMessages);
@@ -184,26 +186,40 @@ export function ClientChatRoom({
               </div>
             </div>
 
-            {booking.payment_confirmed && whatsappUrl ? (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-johelo-green px-4 text-xs font-bold text-johelo-ink no-underline shadow-md"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {isEs ? "Adelanto confirmado · Abrir WhatsApp" : "Deposit confirmed · Open WhatsApp"}
-              </a>
-            ) : (
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-johelo-paper/10 bg-black/35 px-3.5 py-2 text-[11px] text-johelo-paper/68">
-                <Lock className="h-3.5 w-3.5 shrink-0 text-johelo-gold" />
-                <span>
-                  {isEs
-                    ? "WhatsApp directo se habilita al confirmar tu adelanto."
-                    : "Direct WhatsApp unlocks once your deposit is confirmed."}
-                </span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {calendarUrl && (
+                <a
+                  href={calendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-johelo-paper/16 bg-johelo-paper/6 px-3.5 text-xs font-semibold text-johelo-paper no-underline transition-colors hover:border-johelo-orange hover:text-johelo-orange"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-johelo-orange" />
+                  {isEs ? "Agregar a Google Calendar" : "Add to Google Calendar"}
+                </a>
+              )}
+
+              {booking.payment_confirmed && whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-johelo-green px-4 text-xs font-bold text-johelo-ink no-underline shadow-md"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {isEs ? "Adelanto confirmado · Abrir WhatsApp" : "Deposit confirmed · Open WhatsApp"}
+                </a>
+              ) : (
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-johelo-paper/10 bg-black/35 px-3.5 py-2 text-[11px] text-johelo-paper/68">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-johelo-gold" />
+                  <span>
+                    {isEs
+                      ? "WhatsApp directo se habilita al confirmar tu adelanto."
+                      : "Direct WhatsApp unlocks once your deposit is confirmed."}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 

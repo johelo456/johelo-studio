@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   cloudinary_preset: "",
   bunny_library_id: "",
   bunny_cdn_host: "",
+  gcal_webhook_url: "",
+  gcal_webhook_secret: "",
 };
 
 export const DEFAULT_PROJECTS: ProjectItem[] = [

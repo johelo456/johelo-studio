@@ -2,6 +2,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { ClientChatRoom } from "@/components/chat/ClientChatRoom";
 import { getBookingByIdAndToken, getPortfolioData, listBookingMessages } from "@/lib/db";
+import { buildClientGoogleCalendarUrl } from "@/lib/google-calendar";
 import { buildWhatsappUrl } from "@/lib/i18n";
 
 const bookingId = Astro.params.id || "";
@@ -12,6 +13,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
 
 let messages = [] as Awaited<ReturnType<typeof listBookingMessages>>;
 let whatsappUrl: string | null = null;
+let calendarUrl: string | null = null;
 
 if (booking) {
   const [msgs, portfolio] = await Promise.all([
@@ -19,6 +21,7 @@ if (booking) {
     getPortfolioData(false),
   ]);
   messages = msgs;
+  calendarUrl = buildClientGoogleCalendarUrl(booking, Astro.url.href);
   if (booking.payment_confirmed) {
     whatsappUrl = buildWhatsappUrl(portfolio.settings, {
       lang: booking.lang,
@@ -46,6 +49,7 @@ if (booking) {
         token={token}
         initialMessages={messages}
         initialWhatsappUrl={whatsappUrl}
+        calendarUrl={calendarUrl}
       />
     ) : (
       <div class="flex min-h-svh flex-col items-center justify-center bg-johelo-ink px-4 text-center text-johelo-paper">

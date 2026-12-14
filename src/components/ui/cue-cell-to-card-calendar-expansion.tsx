@@ -151,6 +151,7 @@ export function JoheloBookingCalendar({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [chatRoomUrl, setChatRoomUrl] = useState<string | null>(null);
+  const [clientCalendarUrl, setClientCalendarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (preselectedService) setServiceInterest(preselectedService);
@@ -275,6 +276,7 @@ export function JoheloBookingCalendar({
     setSelectedMode(modes.includes("video") ? "video" : "in_person");
     setErrorMsg("");
     setChatRoomUrl(null);
+    setClientCalendarUrl(null);
 
     const rect = cellEl.getBoundingClientRect();
     const finalW = Math.min(448, window.innerWidth - 24);
@@ -373,6 +375,7 @@ export function JoheloBookingCalendar({
         ok?: boolean;
         error?: string;
         chatUrl?: string;
+        calendarUrl?: string | null;
       };
       if (!res.ok || !json.chatUrl) {
         setErrorMsg(json.error || "Error al guardar tu solicitud.");
@@ -382,6 +385,7 @@ export function JoheloBookingCalendar({
 
       onInteract?.();
       setChatRoomUrl(json.chatUrl);
+      setClientCalendarUrl(json.calendarUrl || null);
       setSubmitting(false);
     } catch {
       setErrorMsg(
@@ -602,6 +606,17 @@ export function JoheloBookingCalendar({
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   {lang === "es" ? "Entrar a mi chat privado" : "Open my private chat"}
                 </a>
+                {clientCalendarUrl && (
+                  <a
+                    href={clientCalendarUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border border-johelo-paper/18 bg-johelo-paper/6 px-5 py-2 text-xs font-semibold text-johelo-paper no-underline transition-colors hover:border-johelo-orange hover:text-johelo-orange"
+                  >
+                    <CalendarCheck className="h-4 w-4 text-johelo-orange" aria-hidden="true" />
+                    {lang === "es" ? "Agregar a mi Google Calendar" : "Add to my Google Calendar"}
+                  </a>
+                )}
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="mt-3.5 flex flex-1 flex-col gap-3">
