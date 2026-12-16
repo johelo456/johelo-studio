@@ -1,0 +1,540 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getPortfolioData } from "@/lib/db";
+import type { ProjectCategory } from "@/lib/types";
+
+interface ServiceLandingConfig {
+  slug: string;
+  categories: ProjectCategory[];
+  billingFilter?: "one_time" | "monthly";
+  title: string;
+  description: string;
+  keywords: string;
+  h1Lead: string;
+  h1Accent: string;
+  leadText: string;
+  serviceQueryParam: string;
+  priceAnchorCop: string;
+  priceAnchorUsd: string;
+  deliverables: { title: string; desc: string }[];
+  localAreas: string[];
+  faqs: { q: string; a: string }[];
+  relatedSlugs: { slug: string; label: string }[];
+}
+
+const SERVICE_CONFIGS: Record<string, ServiceLandingConfig> = {
+  "edicion-video-bucaramanga": {
+    slug: "edicion-video-bucaramanga",
+    categories: ["video"],
+    billingFilter: "monthly",
+    title:
+      "Edición de Video Comercial y Reels en Bucaramanga y Colombia — DaVinci Resolve | Johelo Studio",
+    description:
+      "¿Buscas quién edite videos, Reels o anuncios comerciales en Bucaramanga, Floridablanca, Girón, Piedecuesta o Colombia? Johelo Studio edita en DaVinci Resolve Studio con ritmo, diseño sonoro y color desde $190.000 COP.",
+    keywords:
+      "quien hace videos en Bucaramanga, edicion de video Bucaramanga, editor de Reels Bucaramanga, edicion de video comercial Colombia, editor DaVinci Resolve Colombia, videos para pauta Instagram TikTok Floridablanca Santander, Johelo Studio",
+    h1Lead: "EDICIÓN DE VIDEO Y REELS EN",
+    h1Accent: "BUCARAMANGA.",
+    leadText:
+      "Videos comerciales, Reels y anuncios para Instagram, TikTok y YouTube editados en DaVinci Resolve Studio con ganchos en los primeros 3 segundos, color calibrado y diseño sonoro multicapa para frenar el scroll y vender.",
+    serviceQueryParam: "Edición de Video Comercial",
+    priceAnchorCop: "Desde $190.000 COP / video · Packs mensuales desde $1.250.000 COP",
+    priceAnchorUsd: "From $55 USD / video · Monthly packs from $360 USD",
+    deliverables: [
+      {
+        title: "Ganchos pensados para pauta y orgánico",
+        desc: "Estructuramos los primeros 3 segundos con ritmo visual, cortes limpios y subtítulos dinámicos para maximizar retención en Reels y Meta Ads.",
+      },
+      {
+        title: "Postproducción real en DaVinci Resolve Studio",
+        desc: "Corrección de color profesional, limpieza de voz, efectos SFX multicapa y mezcla balanceada lista para sonar bien en cualquier celular.",
+      },
+      {
+        title: "Entrega por pieza o flujo mensual constante",
+        desc: "Puedes contratar desde un solo anuncio comercial hasta 8 o 12 videos mensuales con variaciones de gancho para escalar tus campañas.",
+      },
+      {
+        title: "Atención en Bucaramanga y remoto en todo el país",
+        desc: "Nos reunimos en persona en el área metropolitana de Bucaramanga (Cabecera, Floridablanca, Girón, Piedecuesta) o coordinamos 100% online con envíos rápidos en la nube.",
+      },
+    ],
+    localAreas: [
+      "Bucaramanga",
+      "Floridablanca",
+      "Girón",
+      "Piedecuesta",
+      "Santander",
+      "Bogotá · Medellín · Remoto",
+    ],
+    faqs: [
+      {
+        q: "¿Quién hace edición de videos y Reels cerca de Bucaramanga?",
+        a: "Johelo Studio, liderado por Joel Molina en Bucaramanga, Santander, realiza edición de video comercial, Reels para Instagram y TikTok y anuncios de pauta en DaVinci Resolve Studio, atendiendo presencialmente en toda el área metropolitana y en línea para toda Colombia y el exterior.",
+      },
+      {
+        q: "¿Cuánto cuesta editar un Reel o video comercial en Colombia?",
+        a: "Una pieza comercial puntual editada en DaVinci Resolve inicia desde $190.000 COP ($55 USD). Para marcas que publican con constancia, los planes mensuales son de $1.250.000 COP (8 videos) y $1.790.000 COP (12 videos + 3 variaciones de gancho para anuncios).",
+      },
+      {
+        q: "¿Cómo te envío los clips grabados si estoy en otra ciudad o barrio?",
+        a: "Recibimos tus grabaciones por Google Drive, WeTransfer o nube directa, y te entregamos los videos finales en formato vertical 9:16 y/o horizontal 16:9 listos para subir sin pérdida de calidad.",
+      },
+      {
+        q: "¿Incluyen subtítulos, música y corrección de color?",
+        a: "Sí. Cada pieza incluye ritmo de edición comercial, subtítulos legibles optimizados para celular, diseño sonoro SFX, música libre de copyright y colorimetría calibrada en DaVinci Resolve Studio.",
+      },
+    ],
+    relatedSlugs: [
+      { slug: "diseno-web-bucaramanga", label: "Diseño de Páginas Web en Bucaramanga" },
+      { slug: "identidad-empaques-bucaramanga", label: "Logotipos, Identidad y Empaques CMYK" },
+    ],
+  },
+  "diseno-web-bucaramanga": {
+    slug: "diseno-web-bucaramanga",
+    categories: ["web"],
+    billingFilter: "one_time",
+    title:
+      "Diseño de Páginas Web en Bucaramanga y Colombia — Ultrarrápidas y Administrables | Johelo Studio",
+    description:
+      "Diseño y desarrollo de páginas web en Bucaramanga, Floridablanca y toda Colombia enfocadas en ventas y pauta. Carga instantánea móvil, panel propio y SEO local desde $1.190.000 COP.",
+    keywords:
+      "diseño de paginas web Bucaramanga, crear pagina web Bucaramanga, paginas web Colombia precio, landing page pauta Colombia, diseño web Floridablanca Santander, Johelo Studio",
+    h1Lead: "PÁGINAS WEB DE VENTA EN",
+    h1Accent: "BUCARAMANGA.",
+    leadText:
+      "Diseñamos sitios web que cargan al instante incluso con datos móviles lentos, construidos para convertir visitas de anuncios y búsquedas en Google en reuniones, cotizaciones y clientes reales.",
+    serviceQueryParam: "Páginas Web de Conversión",
+    priceAnchorCop: "Landing desde $1.190.000 COP · Web Administrable desde $2.290.000 COP",
+    priceAnchorUsd: "Landing from $350 USD · Admin Web from $680 USD",
+    deliverables: [
+      {
+        title: "Velocidad extrema en celular (sin plantillas pesadas)",
+        desc: "Cada clic de tus anuncios cuesta dinero: programamos arquitectura ligera sobre Cloudflare para que nadie abandone tu página esperando a que cargue.",
+      },
+      {
+        title: "Panel privado para editar tus precios y catálogo",
+        desc: "Tú mismo actualizas proyectos, fotos, horarios o precios desde tu celular o PC sin depender de nadie ni pagar mantenimientos eternos.",
+      },
+      {
+        title: "SEO local y datos estructurados incluidos",
+        desc: "Configuramos sitemap, robots, etiquetas de ciudad (Bucaramanga / Colombia), OpenGraph y Schema.org para que Google y las IAs entiendan qué vendes.",
+      },
+      {
+        title: "Conexión directa a WhatsApp, Agenda y Google Calendar",
+        desc: "Diseñamos el recorrido para captar clientes calificados con cotizador, agenda o botón directo de cierre.",
+      },
+    ],
+    localAreas: [
+      "Bucaramanga",
+      "Floridablanca",
+      "Girón",
+      "Piedecuesta",
+      "Santander",
+      "Colombia & Internacional",
+    ],
+    faqs: [
+      {
+        q: "¿Cuánto cuesta una página web profesional en Bucaramanga?",
+        a: "En Johelo Studio una Landing Page de Conversión inicia en $1.190.000 COP ($350 USD), una Web de Ventas con panel administrable en $2.290.000 COP ($680 USD), y el paquete Lanzamiento Total (Identidad Visual + Web) en $3.290.000 COP ($950 USD).",
+      },
+      {
+        q: "¿En cuánto tiempo entregan la página web?",
+        a: "Una Landing Page toma entre 5 y 8 días hábiles, y una Web completa administrable entre 2 y 3 semanas una vez aprobada la estructura y el material.",
+      },
+      {
+        q: "¿La web funciona bien en todos los celulares?",
+        a: "Sí. Diseñamos primero para pantallas móviles reales (desde celulares compactos de 360px hasta monitores de escritorio) con botones táctiles cómodos y tipografía clara.",
+      },
+    ],
+    relatedSlugs: [
+      { slug: "edicion-video-bucaramanga", label: "Edición de Video y Reels en Bucaramanga" },
+      { slug: "identidad-empaques-bucaramanga", label: "Logotipos, Identidad y Empaques CMYK" },
+    ],
+  },
+  "identidad-empaques-bucaramanga": {
+    slug: "identidad-empaques-bucaramanga",
+    categories: ["identity", "packaging"],
+    billingFilter: "one_time",
+    title:
+      "Diseño de Logotipos, Identidad Corporativa y Empaques CMYK en Bucaramanga | Johelo Studio",
+    description:
+      "Logotipos artesanales 100% talento humano, identidad corporativa y diseño de empaques, cajas, etiquetas y pendones listos para imprenta CMYK en Bucaramanga y Colombia.",
+    keywords:
+      "diseño de logotipos Bucaramanga, identidad corporativa Colombia, diseño de empaques y cajas Bucaramanga, preprensa CMYK troqueles Colombia, pendones y gran formato Santander, Johelo Studio",
+    h1Lead: "MARCA Y EMPAQUES REALES EN",
+    h1Accent: "BUCARAMANGA.",
+    leadText:
+      "Logotipos construidos 100% por talento humano y sistemas de empaques, cajas, etiquetas y pendones desarrollados con dominio técnico real de preprensa, troqueles y color CMYK.",
+    serviceQueryParam: "Identidad Corporativa & Empaques",
+    priceAnchorCop: "Logo desde $650.000 COP · Empaques desde $580.000 COP · Identidad $1.390.000 COP",
+    priceAnchorUsd: "Logo from $190 USD · Packaging from $170 USD · Full Identity $400 USD",
+    deliverables: [
+      {
+        title: "Logotipos 100% diseño humano (cero plantillas)",
+        desc: "Construcción vectorial limpia pensada para verse nítida en un bordado, un sello, una caja impresa o la foto de perfil de Instagram.",
+      },
+      {
+        title: "Conocimiento real de imprenta y color CMYK",
+        desc: "Evita sorpresas costosas en litografía: entregamos artes finales con sangrados, líneas de troquel, sobreimpresión y perfiles de color correctos.",
+      },
+      {
+        title: "Empaques, cajas, sobres, etiquetas y gran formato",
+        desc: "Desde cintas de seguridad y cajas para unboxing memorable hasta avisos y pendones legibles a distancia en calle.",
+      },
+      {
+        title: "Archivos editables y manual de uso claros",
+        desc: "Recibes tus vectores (SVG, PDF, AI/EPS) y versiones listas para redes y proveedores de impresión sin ataduras.",
+      },
+    ],
+    localAreas: [
+      "Bucaramanga",
+      "Floridablanca",
+      "Girón",
+      "Piedecuesta",
+      "Santander",
+      "Envíos digitales a toda Colombia",
+    ],
+    faqs: [
+      {
+        q: "¿Usan inteligencia artificial para hacer los logotipos?",
+        a: "No. En Johelo Studio todos los logotipos e identidades visuales se conciben y vectorizan 100% por talento humano para garantizar originalidad, registro de marca y precisión técnica en impresión y bordado.",
+      },
+      {
+        q: "¿Cuánto cuesta un logotipo o el diseño de empaques en Colombia?",
+        a: "Un logotipo artesanal parte desde $650.000 COP ($190 USD), la identidad visual completa desde $1.390.000 COP ($400 USD), el diseño de empaque/caja con troquel CMYK desde $580.000 COP ($170 USD) y piezas de gran formato o pendones desde $260.000 COP ($75 USD).",
+      },
+      {
+        q: "¿Entregan los archivos listos para llevar directo a la imprenta?",
+        a: "Sí. Todos los artes de empaques, etiquetas, papelería y pendones se entregan en PDF/vector CMYK con sangrados, marcas de corte y troqueles listos para producción.",
+      },
+    ],
+    relatedSlugs: [
+      { slug: "edicion-video-bucaramanga", label: "Edición de Video y Reels en Bucaramanga" },
+      { slug: "diseno-web-bucaramanga", label: "Diseño de Páginas Web en Bucaramanga" },
+    ],
+  },
+};
+
+const slug = Astro.params.slug || "";
+const cfg = SERVICE_CONFIGS[slug];
+if (!cfg) {
+  return new Response("Servicio no encontrado", { status: 404 });
+}
+
+const data = await getPortfolioData(false);
+const matchingProjects = data.projects.filter((p) => cfg.categories.includes(p.category));
+const matchingPlans = cfg.billingFilter
+  ? data.plans.filter((pl) => pl.billing_kind === cfg.billingFilter)
+  : data.plans.slice(0, 3);
+
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, max-age=30, s-maxage=120, stale-while-revalidate=600"
+);
+
+const pageUrl = `https://johelostudio.com/servicios/${cfg.slug}`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Service",
+      "@id": `${pageUrl}#service`,
+      name: cfg.title.split("—")[0].trim(),
+      description: cfg.description,
+      url: pageUrl,
+      provider: {
+        "@type": "ProfessionalService",
+        "@id": "https://johelostudio.com/#studio",
+        name: data.settings.brand_name,
+        url: "https://johelostudio.com",
+        telephone: data.settings.whatsapp_display || "+57 300 436 78 86",
+        email: data.settings.email || "info@johelostudio.com",
+      },
+      areaServed: [
+        { "@type": "City", name: "Bucaramanga" },
+        { "@type": "City", name: "Floridablanca" },
+        { "@type": "City", name: "Girón" },
+        { "@type": "City", name: "Piedecuesta" },
+        { "@type": "AdministrativeArea", name: "Santander" },
+        { "@type": "Country", name: "Colombia" },
+      ],
+      offers: matchingPlans.map((pl) => ({
+        "@type": "Offer",
+        name: pl.name_es,
+        description: pl.desc_es,
+        price: pl.price_cop,
+        priceCurrency: "COP",
+        url: "https://johelostudio.com/planes",
+      })),
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${pageUrl}#faq`,
+      mainEntity: cfg.faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: f.a,
+        },
+      })),
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Inicio", item: "https://johelostudio.com/" },
+        { "@type": "ListItem", position: 2, name: "Planes y Servicios", item: "https://johelostudio.com/planes" },
+        { "@type": "ListItem", position: 3, name: cfg.title.split("—")[0].trim(), item: pageUrl },
+      ],
+    },
+  ],
+};
+---
+
+<BaseLayout
+  title={cfg.title}
+  description={cfg.description}
+  keywords={cfg.keywords}
+  lang="es"
+  jsonLd={jsonLd}
+>
+  <div class="bg-workbench-dark min-h-screen text-johelo-paper">
+    {/* Compact studio header */}
+    <header class="border-b border-johelo-paper/10 bg-johelo-ink/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-4 sm:px-6 md:px-10">
+        <a href="/" class="flex items-center gap-2.5 text-johelo-paper no-underline">
+          <img
+            src="/favicon.svg"
+            alt="Johelo Studio"
+            width="30"
+            height="30"
+            class="h-7 w-7 rounded-lg"
+          />
+          <span class="font-display text-sm font-black tracking-[-0.02em]">
+            {data.settings.brand_name}
+          </span>
+        </a>
+        <nav aria-label="Navegación principal" class="flex items-center gap-4 text-xs font-semibold sm:gap-6">
+          <a href="/" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Inicio</a>
+          <a href="/planes" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Planes</a>
+          <a
+            href={`/agendar?service=${encodeURIComponent(cfg.serviceQueryParam)}`}
+            class="inline-flex min-h-[38px] items-center rounded-full bg-johelo-orange px-4 text-xs font-bold text-johelo-ink no-underline transition-opacity hover:opacity-90"
+          >
+            Reunirnos
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16 md:px-10">
+      {/* Breadcrumb */}
+      <nav aria-label="Ruta" class="mb-6 flex flex-wrap items-center gap-2 text-xs text-johelo-paper/55">
+        <a href="/" class="text-johelo-paper/70 no-underline hover:text-johelo-orange">Inicio</a>
+        <span aria-hidden="true">/</span>
+        <a href="/planes" class="text-johelo-paper/70 no-underline hover:text-johelo-orange">Servicios</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-johelo-paper">{cfg.serviceQueryParam}</span>
+      </nav>
+
+      {/* Hero section */}
+      <section class="max-w-4xl space-y-5">
+        <h1 class="font-display m-0 text-[clamp(1.9rem,5vw,3.75rem)] leading-[1.03] font-black tracking-[-0.03em] uppercase">
+          {cfg.h1Lead}{" "}
+          <span class="bezier-frame text-johelo-orange">{cfg.h1Accent}</span>
+        </h1>
+        <p class="m-0 max-w-[60ch] text-base leading-relaxed text-johelo-paper/78 sm:text-lg">
+          {cfg.leadText}
+        </p>
+        <p class="font-mono-tech m-0 text-xs font-bold text-johelo-gold sm:text-sm">
+          {cfg.priceAnchorCop}
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <a
+            href={`/agendar?service=${encodeURIComponent(cfg.serviceQueryParam)}`}
+            class="inline-flex min-h-[48px] items-center justify-center rounded-full bg-johelo-orange px-6 text-sm font-bold text-johelo-ink no-underline transition-transform hover:-translate-y-0.5"
+          >
+            Reunirnos para cotizar
+          </a>
+          <a
+            href="/planes"
+            class="inline-flex min-h-[48px] items-center justify-center rounded-full border border-johelo-paper/22 px-6 text-sm font-semibold text-johelo-paper no-underline transition-colors hover:border-johelo-orange hover:text-johelo-orange"
+          >
+            Ver comparador de planes
+          </a>
+        </div>
+      </section>
+
+      {/* Deliverables grid */}
+      <section class="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {cfg.deliverables.map((item, idx) => (
+          <article class="rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/90 p-6">
+            <span class="font-mono-tech text-xs font-bold text-johelo-orange">
+              0{idx + 1}
+            </span>
+            <h2 class="font-display mt-2 mb-2 text-lg font-extrabold tracking-[-0.02em] text-johelo-paper">
+              {item.title}
+            </h2>
+            <p class="m-0 text-sm leading-relaxed text-johelo-paper/72">{item.desc}</p>
+          </article>
+        ))}
+      </section>
+
+      {/* Live portfolio pieces in this discipline */}
+      {matchingProjects.length > 0 && (
+        <section class="mt-16 space-y-6">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <h2 class="font-display m-0 text-2xl font-black tracking-[-0.02em] uppercase sm:text-3xl">
+              Trabajos reales en esta disciplina
+            </h2>
+            <a href="/" class="text-xs font-bold text-johelo-orange no-underline hover:underline">
+              Ver portafolio completo
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {matchingProjects.slice(0, 6).map((proj) => (
+              <article class="overflow-hidden rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft">
+                <img
+                  src={proj.cover_image_sm || proj.cover_image}
+                  alt={`${proj.title_es} — Johelo Studio Bucaramanga`}
+                  loading="lazy"
+                  class="aspect-[16/10] w-full object-cover"
+                />
+                <div class="space-y-1.5 p-4">
+                  <p class="font-mono-tech m-0 text-[11px] text-johelo-orange">
+                    {proj.client_name} · {proj.year}
+                  </p>
+                  <h3 class="m-0 text-base font-bold text-johelo-paper">{proj.title_es}</h3>
+                  {proj.solution_es && (
+                    <p class="m-0 line-clamp-2 text-xs leading-relaxed text-johelo-paper/68">
+                      {proj.solution_es}
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Live calibrated pricing plans from D1 */}
+      {matchingPlans.length > 0 && (
+        <section class="mt-16 space-y-6">
+          <h2 class="font-display m-0 text-2xl font-black tracking-[-0.02em] uppercase sm:text-3xl">
+            Paquetes y precios claros (2026)
+          </h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {matchingPlans.map((pl) => (
+              <article
+                class={`flex flex-col justify-between rounded-2xl border p-6 ${
+                  pl.is_popular === 1
+                    ? "border-johelo-orange bg-johelo-ink-soft"
+                    : "border-johelo-paper/12 bg-johelo-ink-soft/80"
+                }`}
+              >
+                <div>
+                  <h3 class="font-display m-0 text-lg font-extrabold text-johelo-paper">
+                    {pl.name_es}
+                  </h3>
+                  <p class="mt-2 mb-0 text-2xl font-black tabular-nums text-johelo-orange">
+                    ${pl.price_cop.toLocaleString("es-CO")} COP
+                  </p>
+                  <p class="font-mono-tech m-0 text-xs text-johelo-paper/55">
+                    ${pl.price_usd} USD · {pl.period_es}
+                  </p>
+                  <p class="mt-3 mb-0 text-xs leading-relaxed text-johelo-paper/75">
+                    {pl.desc_es}
+                  </p>
+                  <ul class="mt-4 space-y-1.5 pl-4 text-xs text-johelo-paper/78">
+                    {pl.features_es.map((feat) => (
+                      <li>{feat}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <a
+                  href={`/agendar?service=${encodeURIComponent(cfg.serviceQueryParam)}&plan=${encodeURIComponent(pl.name_es)}`}
+                  class="mt-6 inline-flex min-h-[42px] items-center justify-center rounded-full bg-johelo-orange px-4 text-xs font-bold text-johelo-ink no-underline transition-opacity hover:opacity-90"
+                >
+                  Solicitar este plan
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Local coverage */}
+      <section class="mt-16 rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/80 p-6 sm:p-8">
+        <h2 class="font-display m-0 text-xl font-black uppercase sm:text-2xl">
+          Cobertura presencial y remota
+        </h2>
+        <p class="mt-2 mb-4 max-w-[65ch] text-sm leading-relaxed text-johelo-paper/75">
+          Atendemos reuniones presenciales en todo el área metropolitana de Bucaramanga y trabajamos
+          con clientes en cualquier ciudad de Colombia, Latinoamérica, Estados Unidos y Europa por
+          videollamada.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          {cfg.localAreas.map((area) => (
+            <span class="rounded-full border border-johelo-paper/16 bg-johelo-ink px-3.5 py-1.5 text-xs font-semibold text-johelo-paper/85">
+              {area}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* Local SEO FAQs */}
+      <section class="mt-16 space-y-4">
+        <h2 class="font-display m-0 text-2xl font-black tracking-[-0.02em] uppercase">
+          Preguntas frecuentes
+        </h2>
+        <div class="divide-y divide-johelo-paper/12 rounded-2xl border border-johelo-paper/12 bg-johelo-ink-soft/75">
+          {cfg.faqs.map((faq) => (
+            <details class="group p-5">
+              <summary class="cursor-pointer list-none text-sm font-bold text-johelo-paper sm:text-base">
+                {faq.q}
+              </summary>
+              <p class="mt-2.5 mb-0 text-sm leading-relaxed text-johelo-paper/75">{faq.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Related service internal links */}
+      <section class="mt-14 border-t border-johelo-paper/12 pt-8">
+        <p class="m-0 text-xs font-semibold text-johelo-paper/55">Otros servicios de Johelo Studio:</p>
+        <div class="mt-3 flex flex-wrap gap-3">
+          {cfg.relatedSlugs.map((rel) => (
+            <a
+              href={`/servicios/${rel.slug}`}
+              class="rounded-full border border-johelo-paper/16 px-4 py-2 text-xs font-semibold text-johelo-paper no-underline transition-colors hover:border-johelo-orange hover:text-johelo-orange"
+            >
+              {rel.label}
+            </a>
+          ))}
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-johelo-paper/10 bg-johelo-footer py-7 text-xs text-johelo-paper/62">
+      <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 md:px-10">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-bold text-johelo-paper">{data.settings.brand_name}</span>
+          <span>{data.settings.city_es}</span>
+          <a href={`mailto:${data.settings.email}`} class="text-johelo-paper/70 no-underline hover:text-johelo-orange">
+            {data.settings.email}
+          </a>
+        </div>
+        <div class="flex flex-wrap gap-4">
+          <a href="/" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Inicio</a>
+          <a href="/planes" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Planes</a>
+          <a href="/agendar" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Reunirnos</a>
+          <a href="/privacidad" class="text-johelo-paper/75 no-underline hover:text-johelo-orange">Privacidad</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</BaseLayout>

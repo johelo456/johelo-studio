@@ -45,6 +45,7 @@ import { JoheloLogo } from "@/components/ui/johelo-logo";
 import { InlineLinkPreview } from "@/components/chat/InlineLinkPreview";
 import { ProjectEditorSheet } from "./ProjectEditorSheet";
 import { GoogleReviewsAdminCard } from "./GoogleReviewsAdminCard";
+import { AdminAvailabilityCalendar } from "./AdminAvailabilityCalendar";
 import {
   CORBEL_EXPO,
   CORBEL_STYLE,
@@ -67,7 +68,6 @@ import { formatISODate } from "@/lib/default-data";
 import { parseVideoUrl } from "@/lib/i18n";
 import type {
   AvailabilityDay,
-  AvailabilityStatus,
   BookingItem,
   BookingStatus,
   ChatMessageItem,
@@ -2095,84 +2095,19 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                           </div>
                         </div>
                       ) : (
-                        <form
+                        <AdminAvailabilityCalendar
+                          availability={data.availability}
+                          bookings={data.bookings}
+                          selectedDate={selectedDate}
+                          onSelectDate={setSelectedDate}
+                          availDraft={availDraft}
+                          onChangeDraft={setAvailDraft}
                           onSubmit={handleSaveAvailability}
-                          className="cb-pane max-w-xl space-y-4 p-6"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <Calendar className="h-4 w-4 text-[var(--cb-primary)]" />
-                            <h3 className="m-0 text-sm font-bold">
-                              Abrir, limitar o cerrar un día del calendario
-                            </h3>
-                          </div>
-                          <p className="cb-muted m-0 text-xs">
-                            El público solo ve punto verde (Disponible) o amarillo (Pocos cupos). Nunca se muestran ubicaciones ni encuentros por seguridad.
-                          </p>
-
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <label className="grid gap-1">
-                              <span className="cb-muted text-xs font-semibold">Fecha</span>
-                              <input
-                                type="date"
-                                value={selectedDate}
-                                onChange={(e) => setSelectedDate(e.target.value)}
-                                className="cb-input"
-                              />
-                            </label>
-                            <label className="grid gap-1">
-                              <span className="cb-muted text-xs font-semibold">Estado</span>
-                              <select
-                                value={availDraft.status}
-                                onChange={(e) =>
-                                  setAvailDraft({
-                                    ...availDraft,
-                                    status: e.target.value as AvailabilityStatus,
-                                  })
-                                }
-                                className="cb-input"
-                              >
-                                <option value="open">Disponible (punto verde)</option>
-                                <option value="limited">Pocos cupos (punto amarillo)</option>
-                                <option value="booked">Cerrado / No disponible</option>
-                              </select>
-                            </label>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <label className="grid gap-1">
-                              <span className="cb-muted text-xs font-semibold">Modalidad</span>
-                              <select
-                                value={availDraft.modes}
-                                onChange={(e) =>
-                                  setAvailDraft({ ...availDraft, modes: e.target.value })
-                                }
-                                className="cb-input"
-                              >
-                                <option value="in_person,video">Videollamada y Presencial</option>
-                                <option value="video">Solo Videollamada</option>
-                                <option value="in_person">Solo Presencial</option>
-                              </select>
-                            </label>
-                            <label className="grid gap-1">
-                              <span className="cb-muted text-xs font-semibold">
-                                Horarios (coma)
-                              </span>
-                              <input
-                                value={availDraft.slots}
-                                onChange={(e) =>
-                                  setAvailDraft({ ...availDraft, slots: e.target.value })
-                                }
-                                placeholder="09:30,11:30,15:00,17:00"
-                                className="cb-input"
-                              />
-                            </label>
-                          </div>
-
-                          <button type="submit" className="cb-btn cb-btn-ink">
-                            <Save className="h-3.5 w-3.5" />
-                            Guardar disponibilidad
-                          </button>
-                        </form>
+                          onOpenBookingChat={(bookingId) => {
+                            setActiveBookingId(bookingId);
+                            go("clients");
+                          }}
+                        />
                       )}
                     </div>
                   )}

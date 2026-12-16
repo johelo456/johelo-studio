@@ -393,6 +393,15 @@ export function PortfolioExperience({
             >
               Behance
             </a>
+            <a href="/servicios/edicion-video-bucaramanga" className="text-johelo-paper/75 no-underline hover:text-johelo-orange">
+              {isEs ? "Video & Reels" : "Video & Reels"}
+            </a>
+            <a href="/servicios/diseno-web-bucaramanga" className="text-johelo-paper/75 no-underline hover:text-johelo-orange">
+              {isEs ? "Páginas Web" : "Web Design"}
+            </a>
+            <a href="/servicios/identidad-empaques-bucaramanga" className="text-johelo-paper/75 no-underline hover:text-johelo-orange">
+              {isEs ? "Marca & Empaques" : "Brand & Print"}
+            </a>
             <a href="/planes" className="text-johelo-paper/75 no-underline hover:text-johelo-orange">
               {isEs ? "Planes" : "Plans"}
             </a>

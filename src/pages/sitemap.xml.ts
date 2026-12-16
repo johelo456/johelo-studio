@@ -12,6 +12,9 @@ interface SitemapEntry {
 const ROUTES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0", bilingual: true },
   { path: "/planes", changefreq: "weekly", priority: "0.9", bilingual: true },
+  { path: "/servicios/edicion-video-bucaramanga", changefreq: "weekly", priority: "0.9", bilingual: false },
+  { path: "/servicios/diseno-web-bucaramanga", changefreq: "weekly", priority: "0.9", bilingual: false },
+  { path: "/servicios/identidad-empaques-bucaramanga", changefreq: "weekly", priority: "0.85", bilingual: false },
   { path: "/agendar", changefreq: "weekly", priority: "0.8", bilingual: true },
   { path: "/privacidad", changefreq: "yearly", priority: "0.3", bilingual: false },
 ];

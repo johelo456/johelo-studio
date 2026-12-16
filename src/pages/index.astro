@@ -73,6 +73,10 @@ const jsonLd = {
       },
       areaServed: [
         { "@type": "City", name: "Bucaramanga" },
+        { "@type": "City", name: "Floridablanca" },
+        { "@type": "City", name: "Girón" },
+        { "@type": "City", name: "Piedecuesta" },
+        { "@type": "AdministrativeArea", name: "Santander" },
         { "@type": "Country", name: "Colombia" },
         { "@type": "Place", name: "Worldwide (Remote)" },
       ],
@@ -80,15 +84,16 @@ const jsonLd = {
       founder: {
         "@type": "Person",
         name: data.settings.owner_name,
-        jobTitle: "Director Creativo & Diseñador Independiente",
+        jobTitle: "Director Creativo, Editor de Video & Diseñador Web Independiente",
         email: data.settings.email || "info@johelostudio.com",
         sameAs: [data.settings.instagram_url, data.settings.behance_url].filter(Boolean),
       },
       knowsAbout: [
-        "Diseño de páginas web de conversión",
-        "Edición de video comercial en DaVinci Resolve",
-        "Producción de Reels y anuncios para pauta",
-        "Identidad corporativa y logotipos artesanales",
+        "Edición de video comercial y Reels en Bucaramanga",
+        "Edición de video profesional en DaVinci Resolve Studio",
+        "Producción de Reels y anuncios para Instagram, TikTok y Meta Ads",
+        "Diseño de páginas web de conversión en Bucaramanga y Colombia",
+        "Identidad corporativa y logotipos artesanales 100% talento humano",
         "Diseño de empaques, troqueles y preprensa CMYK",
       ],
       ...(data.reviews?.enabled && data.reviews.average_rating > 0
