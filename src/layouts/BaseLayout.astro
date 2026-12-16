@@ -7,6 +7,9 @@ interface Props {
   lang?: "es" | "en";
   noindex?: boolean;
   preloadHeroImage?: boolean;
+  bilingualAlternates?: boolean;
+  keywords?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
@@ -15,38 +18,80 @@ const {
   lang = "es",
   noindex = false,
   preloadHeroImage = false,
+  bilingualAlternates = false,
+  keywords,
+  jsonLd,
 } = Astro.props;
 
-const canonicalUrl = Astro.site
-  ? new URL(Astro.url.pathname, Astro.site).toString()
-  : Astro.url.href;
-const ogImageUrl = Astro.site
-  ? new URL("/media/brand/joel-portrait.webp", Astro.site).toString()
-  : "/media/brand/joel-portrait.webp";
+const siteBase = Astro.site ? Astro.site.toString().replace(/\/$/, "") : "https://johelostudio.com";
+const cleanPath = Astro.url.pathname === "/" ? "/" : Astro.url.pathname.replace(/\/+$/, "");
+const canonicalUrl = `${siteBase}${cleanPath}`;
+const enAlternateUrl = cleanPath === "/" ? `${siteBase}/?lang=en` : `${siteBase}${cleanPath}?lang=en`;
+const ogImageUrl = `${siteBase}/media/brand/og-johelo-studio.jpg`;
+const ldItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang === "en" ? "en" : "es-CO"}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c0a" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {keywords && <meta name="keywords" content={keywords} />}
+    <meta name="author" content="Joel Molina — Johelo Studio" />
+    <meta
+      name="robots"
+      content={
+        noindex
+          ? "noindex, nofollow, noarchive"
+          : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+      }
+    />
     <link rel="canonical" href={canonicalUrl} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
 
+    {
+      bilingualAlternates && !noindex && (
+        <>
+          <link rel="alternate" hreflang="es-CO" href={canonicalUrl} />
+          <link rel="alternate" hreflang="es" href={canonicalUrl} />
+          <link rel="alternate" hreflang="en" href={enAlternateUrl} />
+          <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+        </>
+      )
+    }
+
+    {/* Local SEO Geo Signals (Bucaramanga, Santander, Colombia) */}
+    <meta name="geo.region" content="CO-SAN" />
+    <meta name="geo.placename" content="Bucaramanga, Santander" />
+    <meta name="geo.position" content="7.1193;-73.1227" />
+    <meta name="ICBM" content="7.1193, -73.1227" />
+
+    {/* OpenGraph & Social Sharing */}
+    <meta property="og:site_name" content="Johelo Studio" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:locale" content={lang === "en" ? "en_US" : "es_CO"} />
+    <meta property="og:locale:alternate" content={lang === "en" ? "es_CO" : "en_US"} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Johelo Studio — Páginas Web, Edición de Video, Identidad & Empaques"
+    />
+
+    {/* Twitter / X Card */}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
 
     <link rel="icon" type="image/svg+xml" href="/media/brand/logo.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     {
       preloadHeroImage && (
@@ -66,6 +111,12 @@ const ogImageUrl = Astro.site
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Unbounded:wght@600;700;800;900&family=Urbanist:wght@500;600;700&display=swap"
     />
+
+    {
+      ldItems.map((item) => (
+        <script is:inline type="application/ld+json" set:html={JSON.stringify(item)} />
+      ))
+    }
   </head>
   <body>
     <slot />

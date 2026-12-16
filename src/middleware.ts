@@ -11,6 +11,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const pathname = url.pathname;
   const method = request.method.toUpperCase();
 
+  // Canonical SEO 301 redirect: www.johelostudio.com -> https://johelostudio.com
+  if (url.hostname.toLowerCase() === "www.johelostudio.com") {
+    const target = new URL(url.toString());
+    target.protocol = "https:";
+    target.hostname = "johelostudio.com";
+    return Response.redirect(target.toString(), 301);
+  }
+
   // CSRF same-origin guard on all state-changing Admin API mutations
   if (
     pathname.startsWith("/api/admin/") &&

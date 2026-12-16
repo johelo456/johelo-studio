@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import PlansPageExperience from "@/components/sections/PlansPageExperience";
+import PlansPageExperience, { PRICING_FAQS } from "@/components/sections/PlansPageExperience";
 import { getPortfolioData } from "@/lib/db";
 
 const data = await getPortfolioData(false);
@@ -13,16 +13,79 @@ Astro.response.headers.set(
   "Cache-Control",
   "public, max-age=15, s-maxage=60, stale-while-revalidate=300"
 );
+
+const title =
+  initialLang === "es"
+    ? "Precios de Páginas Web, Edición de Reels y Branding en Colombia · Johelo Studio"
+    : "Website Design, Commercial Video & Branding Pricing · Johelo Studio";
+
+const description =
+  initialLang === "es"
+    ? "Tarifas claras y competitivas en COP y USD para landing pages, sitios web con panel admin, paquetes mensuales de Reels en DaVinci Resolve, logotipos e identidad en Bucaramanga y toda Colombia."
+    : "Clear starting ranges in USD & COP for high-converting websites, monthly DaVinci Resolve Reels retainers, handcrafted brand identity, and print-ready packaging.";
+
+const keywords =
+  initialLang === "es"
+    ? "cuánto cuesta una página web en Colombia, precios landing page Colombia, tarifas edición de Reels Colombia, precio logotipo profesional Colombia, diseño de empaques precios, Johelo Studio planes"
+    : "website design pricing, Reels editing monthly pack price, handcrafted logo cost, freelance creative studio pricing";
+
+const publishedPlans = data.plans.filter((p) => p.published !== 0);
+const faqs = PRICING_FAQS[initialLang];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Johelo Studio", item: "https://johelostudio.com/" },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: initialLang === "es" ? "Planes y Precios" : "Plans & Pricing",
+          item: "https://johelostudio.com/planes",
+        },
+      ],
+    },
+    {
+      "@type": "OfferCatalog",
+      name:
+        initialLang === "es"
+          ? "Planes de Web, Video Comercial y Marca — Johelo Studio"
+          : "Web, Commercial Video & Brand Packages — Johelo Studio",
+      url: "https://johelostudio.com/planes",
+      itemListElement: publishedPlans.map((plan) => ({
+        "@type": "Offer",
+        name: initialLang === "es" ? plan.name_es : plan.name_en,
+        description: initialLang === "es" ? plan.desc_es : plan.desc_en,
+        priceCurrency: initialLang === "es" ? "COP" : "USD",
+        price: initialLang === "es" ? plan.price_cop : plan.price_usd,
+        availability: "https://schema.org/InStock",
+        url: "https://johelostudio.com/planes",
+      })),
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqs.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.a,
+        },
+      })),
+    },
+  ],
+};
 ---
 
 <BaseLayout
-  title={initialLang === "es" ? "Planes y Cotización · Johelo Studio" : "Plans & Pricing · Johelo Studio"}
-  description={
-    initialLang === "es"
-      ? "Referencias reales de inversión para páginas web, edición de video, identidad y empaques."
-      : "Transparent starting ranges for websites, video editing, branding, and packaging."
-  }
+  title={title}
+  description={description}
+  keywords={keywords}
   lang={initialLang}
+  bilingualAlternates
+  jsonLd={jsonLd}
 >
   <PlansPageExperience client:load initialData={data} initialLang={initialLang} />
 </BaseLayout>

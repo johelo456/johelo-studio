@@ -749,7 +749,7 @@ export function JoheloBookingCalendar({
                   <input
                     type="checkbox"
                     required
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#ff6a00]"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-johelo-orange"
                   />
                   <span>
                     {lang === "es" ? (

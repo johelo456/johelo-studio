@@ -1,0 +1,17 @@
+{
+  "name": "Johelo Studio — Diseño Web, Video y Marca",
+  "short_name": "Johelo Studio",
+  "description": "Páginas web ultrarrápidas, edición de video comercial en DaVinci Resolve, identidad corporativa y empaques en Bucaramanga, Colombia y remoto.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e0c0a",
+  "theme_color": "#0e0c0a",
+  "lang": "es-CO",
+  "icons": [
+    {
+      "src": "/media/brand/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

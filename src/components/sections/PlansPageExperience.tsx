@@ -27,66 +27,143 @@ interface SinglePieceOffer {
 
 const SINGLE_PIECES: SinglePieceOffer[] = [
   {
-    id: "piece-logo",
-    titleEs: "Logotipo Artesanal",
-    titleEn: "Handcrafted Logo",
-    descEs: "Construcción vectorial 100% humana, sin plantillas ni IA, lista para imprenta y bordado.",
-    descEn: "100% human vector mark construction built cleanly for print, embroidery, and web.",
-    priceCop: 380000,
-    priceUsd: 110,
-    unitEs: "/ pieza",
-    unitEn: "/ mark",
-    serviceEs: "Logotipos Artesanales",
-    serviceEn: "Handcrafted Logos",
-    deliverablesEs: ["Vectores editables", "Versión color y negativo", "Sello para cajas"],
-    deliverablesEn: ["Editable vectors", "Color & monochrome", "Box stamp ready"],
-  },
-  {
     id: "piece-video",
-    titleEs: "Edición de Video por Pieza",
-    titleEn: "Single Commercial Edit",
-    descEs: "Reels y anuncios puntuales editados en DaVinci Resolve con ritmo, color y diseño sonoro.",
-    descEn: "Individual reels and ad cuts edited in DaVinci Resolve with pacing, grade, and SFX.",
-    priceCop: 140000,
-    priceUsd: 42,
+    titleEs: "Edición de Reel / Anuncio (DaVinci)",
+    titleEn: "Single Commercial Reel Edit",
+    descEs: "Piezas puntuales editadas en DaVinci Resolve Studio con ritmo de retención, color y diseño sonoro SFX.",
+    descEn: "Standalone reels and ad cuts edited in DaVinci Resolve Studio with retention pacing, grade, and layered SFX.",
+    priceCop: 190000,
+    priceUsd: 55,
     unitEs: "/ video",
-    unitEn: "/ cut",
+    unitEn: "/ video",
     serviceEs: "Edición de Video Comercial",
     serviceEn: "Commercial Video Editing",
-    deliverablesEs: ["DaVinci Resolve Studio", "Diseño sonoro SFX", "Subtítulos dinámicos"],
-    deliverablesEn: ["DaVinci Resolve Studio", "Layered SFX audio", "Dynamic captions"],
+    deliverablesEs: ["DaVinci Resolve Studio", "Audio SFX + colorimetría", "Subtítulos dinámicos + 2 ajustes"],
+    deliverablesEn: ["DaVinci Resolve Studio", "Layered SFX + color grade", "Dynamic captions + 2 revisions"],
+  },
+  {
+    id: "piece-logo",
+    titleEs: "Logotipo Artesanal (100% Humano)",
+    titleEn: "Handcrafted Logo Mark",
+    descEs: "Construcción vectorial original desde cero, sin plantillas ni IA, lista para registro, bordado e imprenta.",
+    descEn: "100% human vector mark construction built from scratch for print, embroidery, signage, and web.",
+    priceCop: 650000,
+    priceUsd: 190,
+    unitEs: "/ proyecto",
+    unitEn: "/ project",
+    serviceEs: "Logotipos Artesanales",
+    serviceEn: "Handcrafted Logos",
+    deliverablesEs: ["2 rutas conceptuales", "Vectores editables (.AI / .SVG)", "Cesión total de derechos"],
+    deliverablesEn: ["2 concept directions", "Editable vectors (.AI / .SVG)", "Full rights transfer"],
+  },
+  {
+    id: "piece-identity",
+    titleEs: "Identidad Visual Completa",
+    titleEn: "Complete Brand Identity",
+    descEs: "Logotipo + paleta cromática RGB/CMYK, tipografía, guía de uso, sello para empaques y kit para tus 4 redes.",
+    descEn: "Logo mark + RGB/CMYK color palette, typography, usage guide, packaging stamp, and 4-channel social kit.",
+    priceCop: 1390000,
+    priceUsd: 400,
+    unitEs: "/ marca",
+    unitEn: "/ brand",
+    serviceEs: "Identidad Corporativa",
+    serviceEn: "Brand Identity Systems",
+    deliverablesEs: ["Logo vectorial + variantes", "Manual de uso RGB y CMYK", "Kit de perfiles + sello físico"],
+    deliverablesEn: ["Vector logo + lockups", "RGB & CMYK brand guide", "Social profiles + box stamp"],
   },
   {
     id: "piece-packaging",
-    titleEs: "Empaques, Cajas y Gran Formato",
-    titleEn: "Packaging, Boxes & Signage",
-    descEs: "Troqueles, etiquetas, sellos, pendones y avisos con manejo técnico real de preprensa CMYK.",
-    descEn: "Dielines, labels, stamps, and outdoor banners engineered with real CMYK prepress.",
-    priceCop: 240000,
-    priceUsd: 70,
-    unitEs: "/ pieza",
-    unitEn: "/ asset",
+    titleEs: "Empaques, Cajas & Preprensa CMYK",
+    titleEn: "Packaging, Boxes & CMYK Prepress",
+    descEs: "Diseño gráfico y plano de troquel para cajas, bolsas, etiquetas o cintas listo para enviar directo a imprenta.",
+    descEn: "Graphic design and structural dielines for boxes, mailers, labels, or tape calibrated for real print production.",
+    priceCop: 580000,
+    priceUsd: 170,
+    unitEs: "/ referencia",
+    unitEn: "/ SKU",
     serviceEs: "Empaques, Cajas & Sobres",
     serviceEn: "Packaging, Boxes & Envelopes",
-    deliverablesEs: ["Troquel a medida", "Perfil CMYK real", "Arte final de imprenta"],
-    deliverablesEn: ["Custom dieline", "Calibrated CMYK", "Press-ready files"],
+    deliverablesEs: ["Plano de troquel y sangrados", "Perfil de color CMYK real", "Arte final listo para imprenta"],
+    deliverablesEn: ["Custom dieline & bleeds", "Calibrated CMYK color", "Press-ready production files"],
+  },
+  {
+    id: "piece-print",
+    titleEs: "Pendones, Avisos & Papelería POP",
+    titleEn: "Banners, Signage & Print POP",
+    descEs: "Gran formato exterior, etiquetas colgantes, stickers troquelados, sellos y tarjetas con color calibrado en calle.",
+    descEn: "Outdoor large-format banners, hangtags, die-cut decals, stamps, and cards with true outdoor color accuracy.",
+    priceCop: 260000,
+    priceUsd: 75,
+    unitEs: "/ pieza",
+    unitEn: "/ piece",
+    serviceEs: "Gran Formato & Pendones",
+    serviceEn: "Signage & Large Format",
+    deliverablesEs: ["Resolución real gran formato", "Colorimetría exterior CMYK", "Archivo listo para plotter/corte"],
+    deliverablesEn: ["True large-format resolution", "Outdoor CMYK accuracy", "Plotter & die-cut ready"],
   },
   {
     id: "piece-custom",
     titleEs: "Cotización 100% a tu Medida",
     titleEn: "100% Custom Scope",
-    descEs: "Combinamos exactamente las piezas que hoy te devuelven clientes según tu presupuesto real.",
-    descEn: "We combine only the exact web, video, or print pieces that bring ROI for your stage.",
+    descEs: "Combinamos exactamente las piezas web, video o imprenta que hoy te devuelven clientes según tu presupuesto real.",
+    descEn: "We combine only the exact web, video, or print deliverables that maximize ROI for your current stage.",
     priceCop: null,
     priceUsd: null,
     unitEs: "según alcance",
     unitEn: "custom scope",
     serviceEs: "Ruta de Inversión Inteligente",
     serviceEn: "Smart Creative Roadmap",
-    deliverablesEs: ["Diagnóstico directo", "Presupuesto sin rellenos", "Entrega por etapas"],
-    deliverablesEn: ["Direct discovery", "Zero-fluff quote", "Staged delivery"],
+    deliverablesEs: ["Diagnóstico directo conmigo", "Presupuesto sin rellenos", "Entrega flexible por etapas"],
+    deliverablesEn: ["Direct 1-on-1 discovery", "Zero-fluff proposal", "Flexible staged delivery"],
   },
 ];
+
+export const PRICING_FAQS = {
+  es: [
+    {
+      q: "¿Los precios son fijos o se ajustan a mi proyecto?",
+      a: "Son valores de referencia reales basados en el mercado colombiano para que ubiques tu inversión desde el primer minuto. En nuestra reunión ajustamos el alcance exacto (ni cobros inflados ni funciones que no necesitas).",
+    },
+    {
+      q: "¿Cómo se maneja el pago y cuánto tarda una página web?",
+      a: "Trabajamos normalmente con 50% de anticipo para arrancar y 50% contra entrega aprobada. Una Landing de Conversión toma de 5 a 8 días hábiles y una Web de Ventas con panel admin entre 10 y 15 días hábiles.",
+    },
+    {
+      q: "¿Qué incluye el dominio, hosting y mantenimiento de la web?",
+      a: "Tu sitio se despliega en infraestructura moderna (Cloudflare) sin mensualidades costosas de Wix o Shopify. Solo pagas tu dominio anual (~$45.000 COP/año) y tú mismo puedes editar proyectos, textos y precios desde tu panel privado.",
+    },
+    {
+      q: "¿Cómo funcionan los paquetes mensuales de edición de Reels?",
+      a: "Tú envías tus grabaciones en bruto (celular o cámara) y yo me encargo del ritmo, diseño sonoro SFX, colorimetría en DaVinci Resolve y subtítulos listos para publicar o pautar en Instagram, TikTok, Facebook y YouTube.",
+    },
+    {
+      q: "¿Atiendes solo en Bucaramanga o también en otras ciudades y países?",
+      a: "Atiendo reuniones presenciales en Bucaramanga y área metropolitana, y trabajo de forma remota por videollamada con emprendedores y marcas en toda Colombia, Latinoamérica, Estados Unidos y Europa.",
+    },
+  ],
+  en: [
+    {
+      q: "Are these prices fixed or tailored to my scope?",
+      a: "They are honest starting benchmarks so you can frame your budget upfront. During our call we lock the exact deliverables—no bloated agency retainers or features you don't need.",
+    },
+    {
+      q: "How do payments and web turnaround timelines work?",
+      a: "Projects typically start with a 50% deposit and 50% upon approved launch. A Conversion Landing ships in 5–8 business days; a full Sales Website with custom Admin ships in 10–15 business days.",
+    },
+    {
+      q: "Do I have to pay expensive monthly website platform fees?",
+      a: "No. Your site runs on modern Cloudflare edge infrastructure with zero Wix/Shopify monthly lock-in—you only renew your own domain (~$11/year) and edit content yourself from your private admin console.",
+    },
+    {
+      q: "How do monthly Reels & video editing packs work?",
+      a: "You send your raw clips (phone or camera) and I handle retention pacing, layered SFX sound design, DaVinci Resolve color grading, and kinetic captions ready for organic posts or paid ads.",
+    },
+    {
+      q: "Where are you based and do you work internationally?",
+      a: "I'm based in Bucaramanga, Colombia for in-person meetings, and work remotely via video call with founders and brands across the US, Latin America, and Europe.",
+    },
+  ],
+};
 
 export function PlansPageExperience({
   initialData,
@@ -304,15 +381,52 @@ export function PlansPageExperience({
               );
             })}
           </div>
+          {/* High-intent SEO FAQ Accordion (synced with FAQPage JSON-LD in /planes) */}
+          <section
+            aria-labelledby="faq-heading"
+            className="mt-16 border-t border-johelo-paper/10 pt-12"
+          >
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <h2
+                id="faq-heading"
+                className="font-display m-0 text-[clamp(1.5rem,3.4vw,2.3rem)] leading-[1.06] font-black tracking-[-0.025em] text-johelo-paper uppercase"
+              >
+                {isEs ? "PREGUNTAS FRECUENTES." : "FREQUENT QUESTIONS."}
+              </h2>
+              <span className="font-mono-tech text-xs text-johelo-paper/55">
+                {isEs ? "Claridad antes de invertir" : "Clear answers before you invest"}
+              </span>
+            </div>
+
+            <div className="divide-y divide-johelo-paper/12 border-y border-johelo-paper/12">
+              {PRICING_FAQS[lang].map((item) => (
+                <details key={item.q} className="group py-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-johelo-paper transition-colors hover:text-johelo-orange [&::-webkit-details-marker]:hidden">
+                    <span>{item.q}</span>
+                    <span
+                      aria-hidden="true"
+                      className="font-mono-tech shrink-0 text-lg leading-none text-johelo-orange transition-transform group-open:rotate-45"
+                    >
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-2.5 mb-0 max-w-[74ch] text-[14px] leading-relaxed text-johelo-paper/72">
+                    {item.a}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+
           {/* Secondary Lead Path: Cotización Rápida (without picking a calendar hour) */}
           <section
             id="cotizar"
-            className="mt-16 rounded-[28px] border border-johelo-paper/14 bg-johelo-ink-soft p-6 sm:p-10"
+            className="mt-14 rounded-[28px] border border-johelo-paper/14 bg-johelo-ink-soft p-6 sm:p-10"
           >
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
               <div className="min-w-0">
-                <span className="font-mono-tech text-[11px] font-bold tracking-[0.12em] text-johelo-orange uppercase">
-                  {isEs ? "COTIZACIÓN RÁPIDA // SIN AGENDAR HORA" : "QUICK QUOTE // NO CALL NEEDED"}
+                <span className="font-mono-tech text-xs font-semibold text-johelo-orange">
+                  {isEs ? "Cotización rápida · Sin agendar hora" : "Quick quote · No call needed"}
                 </span>
                 <h2 className="font-display mt-2.5 mb-0 text-[clamp(1.55rem,3.6vw,2.45rem)] leading-[1.06] font-black tracking-[-0.025em] uppercase">
                   {isEs ? (
@@ -382,7 +496,7 @@ export function PlansPageExperience({
                   <input
                     type="checkbox"
                     required
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#ff6a00]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-johelo-orange"
                   />
                   <span>
                     {isEs ? (

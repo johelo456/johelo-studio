@@ -13,16 +13,48 @@ const preselectedService = Astro.url.searchParams.get("service") || "";
 const preselectedPlan = Astro.url.searchParams.get("plan") || "";
 
 Astro.response.headers.set("Cache-Control", "no-store");
+
+const title =
+  initialLang === "es"
+    ? "Reunirnos y Cotizar tu Proyecto · Johelo Studio (Bucaramanga y Remoto)"
+    : "Let's Meet & Scope Your Project · Johelo Studio";
+
+const description =
+  initialLang === "es"
+    ? "Elige fecha y hora disponible para reunirnos en Bucaramanga o por videollamada. Planeamos tu página web, edición de Reels o marca con inversión inteligente y abrimos tu sala privada."
+    : "Pick an open date to meet in person in Bucaramanga or by video call worldwide. Plan your website, commercial video, or brand identity and open your private chat room.";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ContactPage",
+      name: title,
+      url: "https://johelostudio.com/agendar",
+      description,
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Johelo Studio", item: "https://johelostudio.com/" },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: initialLang === "es" ? "Reunirnos" : "Let's Meet",
+          item: "https://johelostudio.com/agendar",
+        },
+      ],
+    },
+  ],
+};
 ---
 
 <BaseLayout
-  title={initialLang === "es" ? "Reunirnos · Johelo Studio" : "Let's Meet · Johelo Studio"}
-  description={
-    initialLang === "es"
-      ? "Agenda una reunión presencial en Bucaramanga o videollamada y abre tu chat privado de proyecto."
-      : "Book an in-person meeting in Bucaramanga or video call and open your private project chat."
-  }
+  title={title}
+  description={description}
   lang={initialLang}
+  bilingualAlternates
+  jsonLd={jsonLd}
 >
   <BookingPageExperience
     client:load

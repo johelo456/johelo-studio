@@ -17,17 +17,85 @@ Astro.response.headers.set(
 
 const title =
   initialLang === "es"
-    ? `${data.settings.brand_name} — Páginas Web, Edición de Video, Identidad & Empaques`
-    : `${data.settings.brand_name} — Ultra-Fast Websites, Video Editing, Identity & Packaging`;
+    ? "Johelo Studio — Diseño de Páginas Web, Edición de Video, Identidad y Empaques en Bucaramanga y Colombia"
+    : "Johelo Studio — High-Speed Web Design, Commercial Video Editing, Brand Identity & Packaging";
+
 const description =
-  initialLang === "es" ? data.settings.hero_bio_es : data.settings.hero_bio_en;
+  initialLang === "es"
+    ? "Estudio creativo independiente de Joel Molina en Bucaramanga, Colombia. Páginas web ultrarrápidas, edición comercial de Reels en DaVinci Resolve, logotipos 100% artesanales y empaques CMYK para marcas listas para crecer."
+    : "Independent creative studio by Joel Molina in Bucaramanga, Colombia serving worldwide. High-converting websites, DaVinci Resolve commercial video editing, handcrafted logos, and print-ready packaging.";
+
+const keywords =
+  initialLang === "es"
+    ? "diseño de páginas web Bucaramanga, páginas web Colombia, edición de video comercial Colombia, editor de Reels DaVinci Resolve, diseño de logotipos Bucaramanga, identidad corporativa Colombia, diseño de empaques y packaging, Johelo Studio"
+    : "web design studio Colombia, commercial video editor DaVinci Resolve, Reels editing retainer, handcrafted brand identity, packaging design CMYK, Johelo Studio";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://johelostudio.com/#website",
+      url: "https://johelostudio.com",
+      name: data.settings.brand_name,
+      description,
+      inLanguage: ["es-CO", "en"],
+    },
+    {
+      "@type": "ProfessionalService",
+      "@id": "https://johelostudio.com/#studio",
+      name: data.settings.brand_name,
+      url: "https://johelostudio.com",
+      image: "https://johelostudio.com/media/brand/og-johelo-studio.jpg",
+      logo: "https://johelostudio.com/media/brand/logo.svg",
+      description,
+      email: data.settings.email || "info@johelostudio.com",
+      telephone: data.settings.whatsapp_display || "+57 300 436 78 86",
+      priceRange: "$$",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Bucaramanga",
+        addressRegion: "Santander",
+        addressCountry: "CO",
+      },
+      geo: {
+        "@type": "GeoCoordinates",
+        latitude: 7.1193,
+        longitude: -73.1227,
+      },
+      areaServed: [
+        { "@type": "City", name: "Bucaramanga" },
+        { "@type": "Country", name: "Colombia" },
+        { "@type": "Place", name: "Worldwide (Remote)" },
+      ],
+      sameAs: [data.settings.instagram_url, data.settings.behance_url].filter(Boolean),
+      founder: {
+        "@type": "Person",
+        name: data.settings.owner_name,
+        jobTitle: "Director Creativo & Diseñador Independiente",
+        email: data.settings.email || "info@johelostudio.com",
+        sameAs: [data.settings.instagram_url, data.settings.behance_url].filter(Boolean),
+      },
+      knowsAbout: [
+        "Diseño de páginas web de conversión",
+        "Edición de video comercial en DaVinci Resolve",
+        "Producción de Reels y anuncios para pauta",
+        "Identidad corporativa y logotipos artesanales",
+        "Diseño de empaques, troqueles y preprensa CMYK",
+      ],
+    },
+  ],
+};
 ---
 
 <BaseLayout
   title={title}
   description={description}
+  keywords={keywords}
   lang={initialLang}
+  bilingualAlternates
   preloadHeroImage
+  jsonLd={jsonLd}
 >
   <PortfolioExperience
     client:load
