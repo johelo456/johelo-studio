@@ -69,6 +69,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const rawBody = (await request.json().catch(() => ({}))) as WebhookReviewPayload & {
+      action?: "ping";
       secret?: string;
       reviews?: WebhookReviewPayload[];
       average_rating?: number;
@@ -84,6 +85,23 @@ export const POST: APIRoute = async ({ request }) => {
         status: 401,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
+    }
+
+    if (rawBody.action === "ping") {
+      const visibleNow = await listGoogleReviews(false);
+      const minNow = Math.max(1, Number(settings.google_reviews_min ?? 10) || 10);
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          message: "Conexión verificada con Johelo Studio. Listo para recibir tus reseñas reales.",
+          visibleCount: visibleNow.length,
+          minReviews: minNow,
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        }
+      );
     }
 
     const items: WebhookReviewPayload[] = Array.isArray(rawBody.reviews)

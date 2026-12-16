@@ -106,7 +106,7 @@ export async function syncReviewsFromGooglePlaces(
         visibleCount: 0,
         totalCount: 0,
         averageRating: 0,
-        error: `Google Places respondió error: ${apiMsg}`,
+        error: `Google Places respondiÃ³ error: ${apiMsg}`,
       };
     }
 

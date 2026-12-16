@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import {
+  Check,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
+  Mail,
   Plus,
   RefreshCw,
   Star,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { CorbelLand } from "./corbel-primitives";
 import { JoheloReviewsMarquee } from "@/components/ui/marquee-01";
+import { buildGoogleReviewsAppsScriptCode } from "@/lib/google-reviews-script";
 import type { GoogleReviewItem, ReviewsPublicState, SiteSettings } from "@/lib/types";
 
 interface GoogleReviewsAdminCardProps {
@@ -36,7 +39,7 @@ const PREVIEW_PLACEHOLDER_REVIEWS: GoogleReviewItem[] = [
     body: "Vista previa del diseño: cuando tengas 10 reseñas reales en tu Perfil de Negocio en Google, aquí rotarán automáticamente los comentarios reales en orden aleatorio.",
     relative_time: "Vista previa",
     published_at: "",
-    source: "google_places",
+    source: "google_webhook",
     visible: 1,
     created_at: "",
   },
@@ -50,7 +53,7 @@ const PREVIEW_PLACEHOLDER_REVIEWS: GoogleReviewItem[] = [
     body: "Tu sitio público mantiene esta sección completamente oculta hasta superar el mínimo real configurado.",
     relative_time: "Vista previa",
     published_at: "",
-    source: "google_places",
+    source: "google_webhook",
     visible: 1,
     created_at: "",
   },
@@ -61,10 +64,10 @@ const PREVIEW_PLACEHOLDER_REVIEWS: GoogleReviewItem[] = [
     author_photo: "",
     author_url: "",
     rating: 5,
-    body: "Cada nueva reseña sincronizada desde Google se acumula permanentemente en tu base de datos Cloudflare D1.",
+    body: "Cada reseña nueva que llegue a tu Gmail desde Google Business entra automáticamente sin tarjeta ni Google Cloud Billing.",
     relative_time: "Vista previa",
     published_at: "",
-    source: "google_places",
+    source: "google_webhook",
     visible: 1,
     created_at: "",
   },
@@ -75,10 +78,10 @@ const PREVIEW_PLACEHOLDER_REVIEWS: GoogleReviewItem[] = [
     author_photo: "",
     author_url: "",
     rating: 5,
-    body: "También activa automáticamente las estrellas AggregateRating en Schema.org para Google Search.",
+    body: "Al llegar a 10 reseñas reales también se activan automáticamente las estrellas AggregateRating en Google Search.",
     relative_time: "Vista previa",
     published_at: "",
-    source: "google_places",
+    source: "google_webhook",
     visible: 1,
     created_at: "",
   },
@@ -93,10 +96,12 @@ export function GoogleReviewsAdminCard({
   copiedKey,
   onCopy,
 }: GoogleReviewsAdminCardProps) {
-  const [syncing, setSyncing] = useState(false);
-  const [syncFeedback, setSyncFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [savingToken, setSavingToken] = useState(false);
+  const [syncingPlaces, setSyncingPlaces] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [showKey, setShowKey] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
+  const [showScriptGuide, setShowScriptGuide] = useState(false);
+  const [showPlacesAdvanced, setShowPlacesAdvanced] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
 
@@ -113,11 +118,22 @@ export function GoogleReviewsAdminCard({
   );
   const isActiveLive = visibleCount >= minRequired;
   const pct = Math.min(100, Math.round((visibleCount / minRequired) * 100));
+  const hasSecret = Boolean(settings.google_reviews_webhook_secret?.trim());
 
   const webhookUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/api/webhooks/reviews`
       : "https://johelostudio.com/api/webhooks/reviews";
+
+  const appsScriptCode = useMemo(
+    () =>
+      buildGoogleReviewsAppsScriptCode(
+        webhookUrl,
+        settings.google_reviews_webhook_secret || "",
+        settings.brand_name || "Johelo Studio"
+      ),
+    [webhookUrl, settings.google_reviews_webhook_secret, settings.brand_name]
+  );
 
   const previewState: ReviewsPublicState = useMemo(() => {
     const visible = reviews.filter((r) => r.visible === 1 && r.body.trim().length > 0);
@@ -133,17 +149,44 @@ export function GoogleReviewsAdminCard({
     };
   }, [reviews, minRequired, settings.google_rating, settings.google_rating_count, settings.google_review_url]);
 
-  const handleGenerateWebhookSecret = () => {
+  const persistReviewSettings = async (patch: Partial<SiteSettings>, okMsg: string) => {
+    setSavingToken(true);
+    setFeedback(null);
+    const merged = { ...settings, ...patch };
+    onChangeSettings(patch);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(merged),
+      });
+      if (res.ok) {
+        setFeedback({ ok: true, msg: okMsg });
+        onNotify(okMsg);
+      } else {
+        setFeedback({ ok: false, msg: "No se pudo guardar la configuración de reseñas." });
+      }
+    } catch {
+      setFeedback({ ok: false, msg: "Error de red guardando configuración." });
+    } finally {
+      setSavingToken(false);
+    }
+  };
+
+  const handleGenerateAndSaveToken = async () => {
     const bytes = new Uint8Array(18);
     crypto.getRandomValues(bytes);
     const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    onChangeSettings({ google_reviews_webhook_secret: token });
-    onNotify("Token de webhook generado. Pulsa Guardar cambios abajo para activarlo.");
+    setShowScriptGuide(true);
+    await persistReviewSettings(
+      { google_reviews_webhook_secret: token },
+      "Token secreto generado y guardado. Ya puedes copiar el código en script.google.com."
+    );
   };
 
-  const handleSyncNow = async () => {
-    setSyncing(true);
-    setSyncFeedback(null);
+  const handleSyncPlacesNow = async () => {
+    setSyncingPlaces(true);
+    setFeedback(null);
     try {
       const res = await fetch("/api/admin/reviews", {
         method: "POST",
@@ -172,18 +215,18 @@ export function GoogleReviewsAdminCard({
         const msg = `Sincronizado con ${json.businessName || "Google Business"} · ${
           json.syncedCount ?? 0
         } leídas ahora · ${json.visibleCount ?? visibleCount}/${minRequired} reales acumuladas.`;
-        setSyncFeedback({ ok: true, msg });
+        setFeedback({ ok: true, msg });
         onNotify("Reseñas sincronizadas con Google.");
       } else {
-        setSyncFeedback({
+        setFeedback({
           ok: false,
           msg: json.error || "No se pudo sincronizar con Google Places.",
         });
       }
     } catch {
-      setSyncFeedback({ ok: false, msg: "Error de red sincronizando reseñas." });
+      setFeedback({ ok: false, msg: "Error de red sincronizando reseñas." });
     } finally {
-      setSyncing(false);
+      setSyncingPlaces(false);
     }
   };
 
@@ -262,12 +305,13 @@ export function GoogleReviewsAdminCard({
           </span>
           <div>
             <h2 className="m-0 text-base font-bold">
-              Reseñas de Google Business (auto-activación ≥ {minRequired})
+              Reseñas de Google automáticas ($0 · Sin tarjeta · Activa en ≥ {minRequired})
             </h2>
             <p className="cb-muted m-0 mt-0.5 text-xs leading-relaxed">
-              Sincroniza automáticamente tus reseñas de Google y las acumula en Cloudflare D1. La
-              sección del inicio permanece <strong>oculta</strong> hasta alcanzar{" "}
-              <strong>{minRequired} reseñas reales</strong>; luego aparece sola en orden aleatorio.
+              No necesitas tarjeta ni Google Cloud Billing. Cada vez que Google te avise por Gmail
+              que un cliente dejó reseña en <strong>Johelo Studio</strong>, tu puente gratuito la
+              envía aquí; al llegar a <strong>{minRequired} reales</strong>, el carrusel aparece
+              solo en orden aleatorio.
             </p>
           </div>
         </div>
@@ -305,53 +349,11 @@ export function GoogleReviewsAdminCard({
         </div>
       </div>
 
-      {/* Google Places API credentials & review link */}
+      {/* Essential zero-card settings */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="grid gap-1">
-          <span className="cb-muted flex items-center justify-between text-xs font-semibold">
-            <span>Google Place ID</span>
-            <a
-              href="https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-[var(--cb-primary-ink)] underline"
-            >
-              Buscar Place ID <ExternalLink className="h-3 w-3" />
-            </a>
-          </span>
-          <input
-            value={settings.google_place_id || ""}
-            onChange={(e) => onChangeSettings({ google_place_id: e.target.value })}
-            placeholder="Ej: ChIJ..."
-            className="cb-input"
-          />
-        </label>
-
-        <label className="grid gap-1">
-          <span className="cb-muted flex items-center justify-between text-xs font-semibold">
-            <span>Google Places API Key (solo servidor)</span>
-            <button
-              type="button"
-              onClick={() => setShowKey((v) => !v)}
-              className="cb-muted inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold"
-            >
-              {showKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {showKey ? "Ocultar" : "Ver"}
-            </button>
-          </span>
-          <input
-            type={showKey ? "text" : "password"}
-            value={settings.google_places_api_key || ""}
-            onChange={(e) => onChangeSettings({ google_places_api_key: e.target.value })}
-            placeholder="AIzaSy..."
-            autoComplete="off"
-            className="cb-input"
-          />
-        </label>
-
-        <label className="grid gap-1">
           <span className="cb-muted text-xs font-semibold">
-            Enlace directo para dejar reseña (opcional)
+            Enlace directo para que tus clientes dejen reseña
           </span>
           <input
             value={settings.google_review_url || ""}
@@ -380,16 +382,28 @@ export function GoogleReviewsAdminCard({
         </label>
       </div>
 
-      {/* Action buttons */}
+      {/* Primary action bar ($0 Gmail bridge first!) */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={syncing}
-          onClick={handleSyncNow}
+          disabled={savingToken}
+          onClick={handleGenerateAndSaveToken}
           className="cb-btn cb-btn-accent cb-btn-sm"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} aria-hidden="true" />
-          {syncing ? "Sincronizando con Google…" : "Guardar y sincronizar ahora"}
+          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+          {savingToken
+            ? "Guardando…"
+            : hasSecret
+              ? "Regenerar token automático"
+              : "Activar puente gratis ($0 sin tarjeta)"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowScriptGuide((v) => !v)}
+          className="cb-btn cb-btn-sm"
+        >
+          {showScriptGuide ? "Ocultar código y pasos" : "Ver código y pasos (2 min · $0)"}
         </button>
 
         <button
@@ -403,14 +417,6 @@ export function GoogleReviewsAdminCard({
 
         <button
           type="button"
-          onClick={() => setShowGuide((v) => !v)}
-          className="cb-btn cb-btn-sm"
-        >
-          {showGuide ? "Ocultar guía y webhook" : "Cómo enlazar con Google"}
-        </button>
-
-        <button
-          type="button"
           onClick={() => setShowManualForm((v) => !v)}
           className="cb-btn cb-btn-ghost cb-btn-sm"
         >
@@ -419,19 +425,19 @@ export function GoogleReviewsAdminCard({
         </button>
       </div>
 
-      {syncFeedback && (
+      {feedback && (
         <p
           className={`m-0 rounded-xl px-3 py-2 text-xs font-bold ${
-            syncFeedback.ok
+            feedback.ok
               ? "bg-[var(--cb-up-soft)] text-[var(--cb-up)]"
               : "bg-[var(--cb-down-soft)] text-[var(--cb-down)]"
           }`}
         >
-          {syncFeedback.msg}
+          {feedback.msg}
         </p>
       )}
 
-      {/* Private admin preview of the adapted Johelo marquee */}
+      {/* Private admin preview */}
       {showPreview && (
         <div className="space-y-2 rounded-2xl border border-[var(--cb-line)] p-3">
           <p className="cb-muted m-0 text-[11px] font-semibold">
@@ -442,83 +448,71 @@ export function GoogleReviewsAdminCard({
         </div>
       )}
 
-      {/* Setup guide: Places API (auto every 6h) + Real-time Webhook */}
-      {showGuide && (
+      {/* PRIMARY RECOMMENDED GUIDE: $0 Gmail + Apps Script (Zero credit card, zero billing, no 5-review cap!) */}
+      {showScriptGuide && (
         <div className="cb-well space-y-3 rounded-2xl p-4 text-xs">
-          <p className="m-0 font-bold">
-            Opción A — Conexión directa con Google Places API (automática cada 6 horas, $0):
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <Check className="h-4 w-4 text-[var(--cb-up)]" aria-hidden="true" />
+              Puente automático Gmail → Johelo Studio ($0 · Sin tarjeta · Sin límite de 5 reseñas)
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                hasSecret
+                  ? "bg-[var(--cb-up-soft)] text-[var(--cb-up)]"
+                  : "bg-[var(--cb-warn-soft)] text-[var(--cb-warn)]"
+              }`}
+            >
+              {hasSecret ? "Token listo" : "Pulsa Activar puente gratis arriba"}
+            </span>
+          </div>
+
           <ol className="cb-muted m-0 list-decimal space-y-1.5 pl-5 leading-relaxed">
             <li>
-              Cuando Google verifique tu Perfil de Negocio <strong>Johelo Studio</strong>, busca tu{" "}
-              <strong>Place ID</strong> con el enlace de arriba (empieza por <code>ChIJ...</code>).
+              Pulsa <strong>Activar puente gratis</strong> arriba (si aún no aparece{" "}
+              <em>Token listo</em>) y luego pulsa <strong>Copiar código</strong> abajo.
             </li>
             <li>
-              En{" "}
+              Abre{" "}
               <a
-                href="https://console.cloud.google.com/apis/library/places-backend.googleapis.com"
+                href="https://script.google.com/home/start"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold text-[var(--cb-primary-ink)] underline"
               >
-                Google Cloud Console
+                script.google.com
               </a>{" "}
-              activa <strong>Places API (New)</strong>, crea una API Key restringida solo a Places
-              API y pégala arriba.
+              con tu cuenta <strong>johelo156@gmail.com</strong> → <strong>Nuevo proyecto</strong> →
+              borra el texto inicial y pega el código.
             </li>
             <li>
-              Pulsa <strong>Guardar y sincronizar ahora</strong>. Desde ahí, tu web consulta Google
-              sola cada 6 horas y <strong>acumula cada reseña nueva en D1</strong> sin borrar las
-              anteriores.
+              Arriba, selecciona la función <code>activarSincronizacionAutomatica</code> y pulsa{" "}
+              <strong>Ejecutar</strong> (acepta el permiso para leer los correos de notificación de
+              Google Business).
+            </li>
+            <li>
+              ¡Listo para siempre! Cada hora revisa si llegó una reseña nueva de Google a tu Gmail y
+              la guarda aquí automáticamente (sin borrar las anteriores).
             </li>
           </ol>
 
-          <div className="border-t border-[var(--cb-line)] pt-3">
-            <p className="m-0 font-bold">
-              Opción B — Webhook instantáneo (Make.com / Zapier → tiempo real en 2 seg):
-            </p>
-            <p className="cb-muted m-0 mt-1 leading-relaxed">
-              Si quieres que cada nueva reseña de Google Business Profile entre al segundo exacto
-              (sin depender del límite de 5 por lectura de Places), envía un <code>POST</code> JSON
-              a esta URL con la cabecera <code>x-johelo-secret</code>:
-            </p>
-
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex items-center gap-2">
-                <input readOnly value={webhookUrl} className="cb-input flex-1 font-mono text-[11px]" />
-                <button
-                  type="button"
-                  onClick={() => onCopy("rev-webhook-url", webhookUrl, "URL Webhook reseñas")}
-                  className="cb-btn cb-btn-sm shrink-0"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {copiedKey === "rev-webhook-url" ? "¡Ok!" : "Copiar"}
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  value={settings.google_reviews_webhook_secret || ""}
-                  onChange={(e) =>
-                    onChangeSettings({ google_reviews_webhook_secret: e.target.value })
-                  }
-                  placeholder="Token secreto x-johelo-secret"
-                  className="cb-input flex-1 font-mono text-[11px]"
-                />
-                <button
-                  type="button"
-                  onClick={handleGenerateWebhookSecret}
-                  className="cb-btn cb-btn-sm shrink-0"
-                >
-                  Generar
-                </button>
-              </div>
-            </div>
-            <pre className="cb-scroll mt-2 mb-0 overflow-auto rounded-xl bg-black/80 p-2.5 font-mono text-[10.5px] leading-relaxed text-johelo-paper">
-{`POST ${webhookUrl}
-Header: x-johelo-secret: ${settings.google_reviews_webhook_secret || "<tu-token>"}
-Body:   { "author_name": "Nombre", "rating": 5, "body": "Comentario real de Google", "published_at": "2026-12-16T15:00:00Z" }`}
-            </pre>
+          <div className="flex items-center justify-between gap-2">
+            <span className="cb-faint font-mono text-[11px]">
+              Código listo con tu token secreto:
+            </span>
+            <button
+              type="button"
+              onClick={() => onCopy("rev-apps-script", appsScriptCode, "Código Apps Script reseñas")}
+              className="cb-btn cb-btn-ink cb-btn-sm"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              {copiedKey === "rev-apps-script" ? "¡Copiado!" : "Copiar código"}
+            </button>
           </div>
+
+          <pre className="cb-scroll m-0 max-h-56 overflow-auto rounded-xl bg-black/80 p-3 font-mono text-[11px] leading-relaxed text-johelo-paper">
+            {appsScriptCode}
+          </pre>
         </div>
       )}
 
@@ -571,6 +565,80 @@ Body:   { "author_name": "Nombre", "rating": 5, "body": "Comentario real de Goog
         </div>
       )}
 
+      {/* Secondary optional section: Google Places API (only if user already has Google Cloud Billing) */}
+      <div className="border-t border-[var(--cb-line)] pt-2">
+        <button
+          type="button"
+          onClick={() => setShowPlacesAdvanced((v) => !v)}
+          className="cb-faint cursor-pointer border-0 bg-transparent p-0 text-[11px] font-semibold underline"
+        >
+          {showPlacesAdvanced
+            ? "Ocultar opción avanzada (Google Places API)"
+            : "Opción avanzada: Google Places API (solo si ya tienes facturación en Google Cloud)"}
+        </button>
+
+        {showPlacesAdvanced && (
+          <div className="cb-well mt-3 space-y-3 rounded-2xl p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="grid gap-1">
+                <span className="cb-muted flex items-center justify-between text-xs font-semibold">
+                  <span>Google Place ID</span>
+                  <a
+                    href="https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--cb-primary-ink)] underline"
+                  >
+                    Buscar Place ID <ExternalLink className="h-3 w-3" />
+                  </a>
+                </span>
+                <input
+                  value={settings.google_place_id || ""}
+                  onChange={(e) => onChangeSettings({ google_place_id: e.target.value })}
+                  placeholder="Ej: ChIJ..."
+                  className="cb-input"
+                />
+              </label>
+
+              <label className="grid gap-1">
+                <span className="cb-muted flex items-center justify-between text-xs font-semibold">
+                  <span>Google Places API Key</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((v) => !v)}
+                    className="cb-muted inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-semibold"
+                  >
+                    {showKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    {showKey ? "Ocultar" : "Ver"}
+                  </button>
+                </span>
+                <input
+                  type={showKey ? "text" : "password"}
+                  value={settings.google_places_api_key || ""}
+                  onChange={(e) => onChangeSettings({ google_places_api_key: e.target.value })}
+                  placeholder="AIzaSy..."
+                  autoComplete="off"
+                  className="cb-input"
+                />
+              </label>
+            </div>
+
+            <button
+              type="button"
+              disabled={syncingPlaces}
+              onClick={handleSyncPlacesNow}
+              className="cb-btn cb-btn-sm"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncingPlaces ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              {syncingPlaces ? "Sincronizando…" : "Sincronizar con Places API"}
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Accumulated reviews list */}
       {reviews.length > 0 && (
         <div className="space-y-2 border-t border-[var(--cb-line)] pt-3">
@@ -593,7 +661,7 @@ Body:   { "author_name": "Nombre", "rating": 5, "body": "Comentario real de Goog
                       {rev.source === "google_places"
                         ? "Google Places"
                         : rev.source === "google_webhook"
-                          ? "Webhook"
+                          ? "Gmail / Webhook"
                           : "Importada"}
                     </span>
                     {rev.visible !== 1 && (
@@ -612,7 +680,11 @@ Body:   { "author_name": "Nombre", "rating": 5, "body": "Comentario real de Goog
                     onClick={() => handleToggleVisible(rev)}
                     className="cb-btn cb-btn-ghost cb-btn-sm"
                   >
-                    {rev.visible === 1 ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                    {rev.visible === 1 ? (
+                      <Eye className="h-3.5 w-3.5" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    )}
                   </button>
                   <button
                     type="button"

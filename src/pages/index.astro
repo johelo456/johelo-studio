@@ -50,7 +50,12 @@ const jsonLd = {
       name: data.settings.brand_name,
       url: "https://johelostudio.com",
       image: "https://johelostudio.com/media/brand/og-johelo-studio.jpg",
-      logo: "https://johelostudio.com/media/brand/logo.svg",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://johelostudio.com/icon-512.png",
+        width: 512,
+        height: 512,
+      },
       description,
       email: data.settings.email || "info@johelostudio.com",
       telephone: data.settings.whatsapp_display || "+57 300 436 78 86",
