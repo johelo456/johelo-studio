@@ -219,13 +219,32 @@ button:not(:disabled):active {
   animation: brutalTicker 22s linear infinite;
 }
 
+@keyframes joheloMarquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(-100% - var(--gap, 1rem)), 0, 0);
+  }
+}
+
+.animate-johelo-marquee {
+  animation: joheloMarquee var(--duration, 38s) linear infinite;
+}
+
+.animate-johelo-marquee-reverse {
+  animation: joheloMarquee var(--duration, 42s) linear infinite reverse;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .animate-cinema-kenburns,
   .animate-craft-marquee,
-  .animate-brutal-ticker {
+  .animate-brutal-ticker,
+  .animate-johelo-marquee,
+  .animate-johelo-marquee-reverse {
     animation: none;
   }
   button:not(:disabled):active {

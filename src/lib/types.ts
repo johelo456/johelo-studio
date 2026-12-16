@@ -32,6 +32,14 @@ export interface SiteSettings {
   bunny_cdn_host?: string;
   gcal_webhook_url?: string;
   gcal_webhook_secret?: string;
+  google_place_id?: string;
+  google_places_api_key?: string;
+  google_review_url?: string;
+  google_reviews_webhook_secret?: string;
+  google_reviews_min?: number;
+  google_rating?: number;
+  google_rating_count?: number;
+  google_reviews_last_sync?: string;
 }
 
 export type VideoAspect = "16:9" | "9:16";
@@ -151,10 +159,38 @@ export interface ChatMessageItem {
   created_at: string;
 }
 
+export type ReviewSource = "google_places" | "google_webhook" | "manual";
+
+export interface GoogleReviewItem {
+  id: string;
+  review_key: string;
+  author_name: string;
+  author_photo: string;
+  author_url: string;
+  rating: number;
+  body: string;
+  relative_time: string;
+  published_at: string;
+  source: ReviewSource;
+  visible: number;
+  created_at: string;
+}
+
+export interface ReviewsPublicState {
+  enabled: boolean;
+  min_reviews: number;
+  visible_count: number;
+  total_count: number;
+  average_rating: number;
+  review_url: string;
+  reviews: GoogleReviewItem[];
+}
+
 export interface PortfolioPayload {
   settings: SiteSettings;
   projects: ProjectItem[];
   services: ServiceItem[];
   plans: PlanItem[];
   availability: AvailabilityDay[];
+  reviews?: ReviewsPublicState;
 }

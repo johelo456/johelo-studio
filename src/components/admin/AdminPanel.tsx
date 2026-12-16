@@ -44,6 +44,7 @@ import {
 import { JoheloLogo } from "@/components/ui/johelo-logo";
 import { InlineLinkPreview } from "@/components/chat/InlineLinkPreview";
 import { ProjectEditorSheet } from "./ProjectEditorSheet";
+import { GoogleReviewsAdminCard } from "./GoogleReviewsAdminCard";
 import {
   CORBEL_EXPO,
   CORBEL_STYLE,
@@ -70,6 +71,7 @@ import type {
   BookingItem,
   BookingStatus,
   ChatMessageItem,
+  GoogleReviewItem,
   PlanBillingKind,
   PlanItem,
   ProjectCategory,
@@ -85,6 +87,7 @@ interface DashboardState {
   plans: PlanItem[];
   availability: AvailabilityDay[];
   bookings: BookingItem[];
+  googleReviews?: GoogleReviewItem[];
 }
 
 type AdminTab = "clients" | "projects" | "plans_calendar" | "settings";
@@ -2499,6 +2502,26 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                           </div>
                         )}
                       </CorbelLand>
+
+                      {/* Card 3.5: Google Business Profile Reviews Auto-Sync (Activates at >= 10 real reviews) */}
+                      <GoogleReviewsAdminCard
+                        settings={data.settings}
+                        reviews={data.googleReviews || []}
+                        onChangeSettings={(patch) =>
+                          setData({
+                            ...data,
+                            settings: { ...data.settings, ...patch },
+                          })
+                        }
+                        onReviewsUpdated={(nextReviews) =>
+                          setData((prev) =>
+                            prev ? { ...prev, googleReviews: nextReviews } : prev
+                          )
+                        }
+                        onNotify={notify}
+                        copiedKey={copiedKey}
+                        onCopy={copyText}
+                      />
 
                       {/* Card 4: Contact, Socials & Hero Copy */}
                       <CorbelLand i={3} className="cb-pane space-y-4 p-6">

@@ -34,6 +34,14 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   bunny_cdn_host: "",
   gcal_webhook_url: "",
   gcal_webhook_secret: "",
+  google_place_id: "",
+  google_places_api_key: "",
+  google_review_url: "",
+  google_reviews_webhook_secret: "",
+  google_reviews_min: 10,
+  google_rating: 0,
+  google_rating_count: 0,
+  google_reviews_last_sync: "",
 };
 
 export const DEFAULT_PROJECTS: ProjectItem[] = [

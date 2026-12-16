@@ -1,8 +1,11 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PortfolioExperience from "@/components/sections/PortfolioExperience";
-import { getPortfolioData } from "@/lib/db";
+import { getPortfolioData, getRawSettingsForServer } from "@/lib/db";
+import { maybeAutoSyncGoogleReviews } from "@/lib/google-reviews";
 
+const rawSettings = await getRawSettingsForServer();
+await maybeAutoSyncGoogleReviews(rawSettings);
 const data = await getPortfolioData(false);
 
 const acceptLang = (Astro.request.headers.get("accept-language") || "").toLowerCase();
@@ -83,6 +86,17 @@ const jsonLd = {
         "Identidad corporativa y logotipos artesanales",
         "Diseño de empaques, troqueles y preprensa CMYK",
       ],
+      ...(data.reviews?.enabled && data.reviews.average_rating > 0
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: data.reviews.average_rating,
+              reviewCount: data.reviews.total_count,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
     },
   ],
 };

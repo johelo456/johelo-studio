@@ -11,6 +11,7 @@ import type {
   BookingItem,
   BookingStatus,
   ChatMessageItem,
+  GoogleReviewItem,
   LinkAttachment,
   MeetingMode,
   PlanBillingKind,
@@ -18,6 +19,8 @@ import type {
   PortfolioPayload,
   ProjectCategory,
   ProjectItem,
+  ReviewSource,
+  ReviewsPublicState,
   ServiceItem,
   SiteSettings,
 } from "./types";
@@ -222,6 +225,20 @@ async function ensureSchema(db: D1Database): Promise<void> {
       session_version INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS google_reviews (
+      id TEXT PRIMARY KEY,
+      review_key TEXT NOT NULL UNIQUE,
+      author_name TEXT NOT NULL,
+      author_photo TEXT NOT NULL DEFAULT '',
+      author_url TEXT NOT NULL DEFAULT '',
+      rating INTEGER NOT NULL DEFAULT 5,
+      body TEXT NOT NULL,
+      relative_time TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'google_places' CHECK (source IN ('google_places', 'google_webhook', 'manual')),
+      visible INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
   ]);
 
   // Idempotent column upgrades if tables already existed from earlier builds
@@ -236,6 +253,14 @@ async function ensureSchema(db: D1Database): Promise<void> {
     "ALTER TABLE site_settings ADD COLUMN bunny_cdn_host TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE site_settings ADD COLUMN gcal_webhook_url TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE site_settings ADD COLUMN gcal_webhook_secret TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN google_place_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN google_places_api_key TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN google_review_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN google_reviews_webhook_secret TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE site_settings ADD COLUMN google_reviews_min INTEGER NOT NULL DEFAULT 10",
+    "ALTER TABLE site_settings ADD COLUMN google_rating REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE site_settings ADD COLUMN google_rating_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE site_settings ADD COLUMN google_reviews_last_sync TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE bookings ADD COLUMN gcal_event_id TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE bookings ADD COLUMN gcal_sync_status TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE projects ADD COLUMN show_in_hero INTEGER NOT NULL DEFAULT 1",
@@ -342,9 +367,50 @@ async function ensureSchema(db: D1Database): Promise<void> {
   schemaBootstrapped = true;
 }
 
+function shuffleArray<T>(list: T[]): T[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildPublicReviewsState(
+  rows: GoogleReviewItem[],
+  settings: SiteSettings
+): ReviewsPublicState {
+  const minReviews = Math.max(1, Math.round(Number(settings.google_reviews_min ?? 10) || 10));
+  const eligible = rows.filter((r) => r.visible === 1 && r.body.trim().length > 0);
+  const visibleCount = eligible.length;
+  const enabled = visibleCount >= minReviews;
+
+  const computedAvg =
+    visibleCount > 0
+      ? Math.round(
+          (eligible.reduce((acc, r) => acc + Math.min(5, Math.max(1, Number(r.rating) || 5)), 0) /
+            visibleCount) *
+            10
+        ) / 10
+      : 0;
+  const googleRating = Number(settings.google_rating || 0);
+  const googleCount = Number(settings.google_rating_count || 0);
+
+  return {
+    enabled,
+    min_reviews: minReviews,
+    visible_count: visibleCount,
+    total_count: Math.max(visibleCount, googleCount),
+    average_rating: googleRating > 0 ? Math.round(googleRating * 10) / 10 : computedAvg,
+    review_url: (settings.google_review_url || "").trim(),
+    reviews: enabled ? shuffleArray(eligible).slice(0, 18) : [],
+  };
+}
+
 export async function getPortfolioData(includeUnpublished = false): Promise<PortfolioPayload> {
   const db = getDB();
   const defaultAvail = buildDefaultAvailability();
+  const emptyReviews = buildPublicReviewsState([], DEFAULT_SETTINGS);
 
   if (!db) {
     return {
@@ -353,12 +419,13 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
       services: DEFAULT_SERVICES,
       plans: DEFAULT_PLANS,
       availability: defaultAvail,
+      reviews: emptyReviews,
     };
   }
 
   try {
     await ensureSchema(db);
-    const [settingsRow, projectsRes, servicesRes, plansRes, availRes] = await Promise.all([
+    const [settingsRow, projectsRes, servicesRes, plansRes, availRes, reviewsRes] = await Promise.all([
       db.prepare("SELECT * FROM site_settings WHERE id = 1").first<SiteSettings>(),
       db
         .prepare(
@@ -376,6 +443,11 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
         )
         .all<PlanRow>(),
       db.prepare("SELECT * FROM availability_days ORDER BY date ASC").all<AvailabilityDay>(),
+      db
+        .prepare(
+          "SELECT * FROM google_reviews WHERE visible = 1 ORDER BY published_at DESC, created_at DESC LIMIT 200"
+        )
+        .all<GoogleReviewItem>(),
     ]);
 
     const availMap = new Map<string, AvailabilityDay>();
@@ -390,14 +462,20 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
       ? { ...DEFAULT_SETTINGS, ...settingsRow }
       : { ...DEFAULT_SETTINGS };
 
+    const publicReviews = buildPublicReviewsState(reviewsRes.results ?? [], mergedSettings);
+
     if (!includeUnpublished) {
-      // Never expose admin-only media uploader or calendar webhook secrets in public payloads
+      // Never expose admin-only media uploader, API keys, or webhook secrets in public payloads
       delete mergedSettings.cloudinary_cloud;
       delete mergedSettings.cloudinary_preset;
       delete mergedSettings.bunny_library_id;
       delete mergedSettings.bunny_cdn_host;
       delete mergedSettings.gcal_webhook_url;
       delete mergedSettings.gcal_webhook_secret;
+      delete mergedSettings.google_place_id;
+      delete mergedSettings.google_places_api_key;
+      delete mergedSettings.google_reviews_webhook_secret;
+      delete mergedSettings.google_reviews_last_sync;
     }
 
     return {
@@ -415,6 +493,7 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
           ? plansRes.results.map(rowToPlan)
           : DEFAULT_PLANS,
       availability: mergedAvailability,
+      reviews: publicReviews,
     };
   } catch (err) {
     console.error(JSON.stringify({ event: "db_read_fallback", error: String(err) }));
@@ -424,6 +503,7 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
       services: DEFAULT_SERVICES,
       plans: DEFAULT_PLANS,
       availability: defaultAvail,
+      reviews: emptyReviews,
     };
   }
 }
@@ -449,6 +529,9 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
         cloudinary_cloud = ?, cloudinary_preset = ?,
         bunny_library_id = ?, bunny_cdn_host = ?,
         gcal_webhook_url = ?, gcal_webhook_secret = ?,
+        google_place_id = ?, google_places_api_key = ?,
+        google_review_url = ?, google_reviews_webhook_secret = ?,
+        google_reviews_min = ?,
         updated_at = CURRENT_TIMESTAMP
        WHERE id = 1`
     )
@@ -481,7 +564,12 @@ export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<
       (next.bunny_library_id || "").trim(),
       (next.bunny_cdn_host || "").trim(),
       (next.gcal_webhook_url || "").trim(),
-      (next.gcal_webhook_secret || "").trim()
+      (next.gcal_webhook_secret || "").trim(),
+      (next.google_place_id || "").trim(),
+      (next.google_places_api_key || "").trim(),
+      (next.google_review_url || "").trim(),
+      (next.google_reviews_webhook_secret || "").trim(),
+      Math.max(1, Math.min(100, Math.round(Number(next.google_reviews_min ?? 10) || 10)))
     )
     .run();
 
@@ -1037,4 +1125,182 @@ export async function saveAdminCredentials(input: {
     .run();
 
   return nextVersion;
+}
+
+// ---------- Google Business Reviews (Auto-Sync + Accumulator) ----------
+
+function makeReviewKey(author: string, publishedAt: string, body: string): string {
+  const norm = `${author}|${publishedAt}|${body.slice(0, 64)}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return norm.slice(0, 120) || `rev-${crypto.randomUUID().slice(0, 12)}`;
+}
+
+export async function getRawSettingsForServer(): Promise<SiteSettings> {
+  const db = getDB();
+  if (!db) return { ...DEFAULT_SETTINGS };
+  try {
+    await ensureSchema(db);
+    const row = await db.prepare("SELECT * FROM site_settings WHERE id = 1").first<SiteSettings>();
+    return row ? { ...DEFAULT_SETTINGS, ...row } : { ...DEFAULT_SETTINGS };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export async function listGoogleReviews(includeHidden = true): Promise<GoogleReviewItem[]> {
+  const db = getDB();
+  if (!db) return [];
+  try {
+    await ensureSchema(db);
+    const res = await db
+      .prepare(
+        includeHidden
+          ? "SELECT * FROM google_reviews ORDER BY published_at DESC, created_at DESC LIMIT 300"
+          : "SELECT * FROM google_reviews WHERE visible = 1 ORDER BY published_at DESC, created_at DESC LIMIT 300"
+      )
+      .all<GoogleReviewItem>();
+    return res.results ?? [];
+  } catch (err) {
+    console.error(JSON.stringify({ event: "list_google_reviews_error", error: String(err) }));
+    return [];
+  }
+}
+
+export async function upsertGoogleReview(input: {
+  id?: string;
+  review_key?: string;
+  author_name: string;
+  author_photo?: string;
+  author_url?: string;
+  rating?: number;
+  body: string;
+  relative_time?: string;
+  published_at?: string;
+  source?: ReviewSource;
+  visible?: number;
+}): Promise<GoogleReviewItem> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const author_name = input.author_name.trim().slice(0, 90);
+  const body = input.body.trim().slice(0, 1200);
+  if (!author_name || !body) {
+    throw new Error("El nombre del cliente y el comentario son obligatorios.");
+  }
+
+  const published_at = (input.published_at || new Date().toISOString()).trim().slice(0, 40);
+  const review_key =
+    (input.review_key || "").trim().slice(0, 160) ||
+    makeReviewKey(author_name, published_at, body);
+  const id = (input.id || "").trim() || `rev-${crypto.randomUUID().slice(0, 10)}`;
+  const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating ?? 5) || 5)));
+  const source: ReviewSource =
+    input.source === "google_webhook" || input.source === "manual"
+      ? input.source
+      : "google_places";
+  const visible = input.visible === 0 ? 0 : 1;
+
+  await db
+    .prepare(
+      `INSERT INTO google_reviews (
+        id, review_key, author_name, author_photo, author_url,
+        rating, body, relative_time, published_at, source, visible
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(review_key) DO UPDATE SET
+        author_name = excluded.author_name,
+        author_photo = CASE WHEN excluded.author_photo != '' THEN excluded.author_photo ELSE google_reviews.author_photo END,
+        author_url = CASE WHEN excluded.author_url != '' THEN excluded.author_url ELSE google_reviews.author_url END,
+        rating = excluded.rating,
+        body = excluded.body,
+        relative_time = CASE WHEN excluded.relative_time != '' THEN excluded.relative_time ELSE google_reviews.relative_time END,
+        published_at = CASE WHEN excluded.published_at != '' THEN excluded.published_at ELSE google_reviews.published_at END`
+    )
+    .bind(
+      id,
+      review_key,
+      author_name,
+      (input.author_photo || "").trim().slice(0, 500),
+      (input.author_url || "").trim().slice(0, 500),
+      rating,
+      body,
+      (input.relative_time || "").trim().slice(0, 80),
+      published_at,
+      source,
+      visible
+    )
+    .run();
+
+  const saved = await db
+    .prepare("SELECT * FROM google_reviews WHERE review_key = ?")
+    .bind(review_key)
+    .first<GoogleReviewItem>();
+
+  return (
+    saved ?? {
+      id,
+      review_key,
+      author_name,
+      author_photo: input.author_photo || "",
+      author_url: input.author_url || "",
+      rating,
+      body,
+      relative_time: input.relative_time || "",
+      published_at,
+      source,
+      visible,
+      created_at: new Date().toISOString(),
+    }
+  );
+}
+
+export async function setGoogleReviewVisibility(id: string, visible: boolean): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db
+    .prepare("UPDATE google_reviews SET visible = ? WHERE id = ?")
+    .bind(visible ? 1 : 0, id)
+    .run();
+}
+
+export async function deleteGoogleReview(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.prepare("DELETE FROM google_reviews WHERE id = ?").bind(id).run();
+}
+
+export async function updateGoogleReviewsMeta(meta: {
+  google_rating?: number;
+  google_rating_count?: number;
+  google_review_url?: string;
+  google_reviews_last_sync: string;
+}): Promise<void> {
+  const db = getDB();
+  if (!db) return;
+  await ensureSchema(db);
+  await db
+    .prepare(
+      `UPDATE site_settings SET
+        google_rating = CASE WHEN ? > 0 THEN ? ELSE google_rating END,
+        google_rating_count = CASE WHEN ? > 0 THEN ? ELSE google_rating_count END,
+        google_review_url = CASE WHEN google_review_url = '' AND ? != '' THEN ? ELSE google_review_url END,
+        google_reviews_last_sync = ?
+       WHERE id = 1`
+    )
+    .bind(
+      meta.google_rating ?? 0,
+      meta.google_rating ?? 0,
+      meta.google_rating_count ?? 0,
+      meta.google_rating_count ?? 0,
+      (meta.google_review_url || "").trim(),
+      (meta.google_review_url || "").trim(),
+      meta.google_reviews_last_sync
+    )
+    .run();
 }

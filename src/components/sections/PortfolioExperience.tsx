@@ -7,6 +7,7 @@ import { JoheloLogo } from "@/components/ui/johelo-logo";
 import { JoheloKineticHero } from "@/components/ui/johelo-kinetic-hero";
 import { DisciplineChapters } from "./DisciplineChapters";
 import { EdgeBlurMarqueeHero } from "@/components/ui/edge-blur-marquee-hero";
+import { JoheloReviewsMarquee } from "@/components/ui/marquee-01";
 import { ChapterTicker, TransformBox, TriadMarks } from "@/components/ui/brutalist-motifs";
 import { ProjectCaseModal } from "./ProjectCaseModal";
 import type { Lang, PortfolioPayload, ProjectCategory, ProjectItem } from "@/lib/types";
@@ -297,6 +298,9 @@ export function PortfolioExperience({
           </div>
         </EdgeBlurMarqueeHero>
       </section>
+
+      {/* BAND 4.5: VERIFIED GOOGLE REVIEWS MARQUEE (Auto-activates at >= 10 real reviews, shuffled randomly) */}
+      <JoheloReviewsMarquee state={initialData.reviews} lang={lang} />
 
       {/* BAND 5: DIRECT HUMAN CLOSE + COMPACT FOOTER (ZERO PUBLIC ADMIN LINK) */}
       <ChapterTicker
