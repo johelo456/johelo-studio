@@ -160,6 +160,7 @@ export function InlineLinkPreview({ link }: { link: LinkAttachment }) {
             src={link.url}
             title={link.title || link.domain || "Vista previa"}
             sandbox="allow-scripts allow-same-origin allow-forms"
+            referrerPolicy="no-referrer"
             loading="lazy"
             className="h-64 w-full border-0"
           />

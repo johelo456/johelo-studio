@@ -69,6 +69,29 @@ export const onRequest = defineMiddleware(async (context, next) => {
   );
   headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 
+  const isChatPreviewRoute = pathname.startsWith("/cita/") || pathname.startsWith("/admin");
+  const frameSrc = isChatPreviewRoute
+    ? "frame-src 'self' https:"
+    : "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net https://drive.google.com https://www.instagram.com";
+
+  const cspDirectives = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com https://video.bunnycdn.com https://*.b-cdn.net",
+    "worker-src 'self' blob:",
+    frameSrc,
+    ...(url.protocol === "https:" ? ["upgrade-insecure-requests"] : []),
+  ];
+  headers.set("Content-Security-Policy", cspDirectives.join("; "));
+
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/cita/") ||
