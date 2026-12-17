@@ -180,6 +180,14 @@ export function ProjectEditorSheet({
       return;
     }
 
+    const sizeMb = file.size / (1024 * 1024);
+    if (sizeMb > 98) {
+      setErrorMsg(
+        `Este video pesa ${sizeMb.toFixed(1)} MB y supera el límite de 100 MB del plan gratuito de Cloudinary. Comprímelo a MP4 1080p (< 95 MB) antes de subirlo.`
+      );
+      return;
+    }
+
     setErrorMsg("");
     setUploadingKind("video");
     setUploadPct(4);
@@ -192,22 +200,53 @@ export function ProjectEditorSheet({
         onProgress: setUploadPct,
       });
 
-      setDraft((prev) => ({
-        ...prev,
-        category: "video",
+      const updatedDraft: Partial<ProjectItem> = {
+        ...draft,
+        category: draft.category || "video",
         video_url: result.url,
-        video_aspect: result.aspect || prev?.video_aspect || "9:16",
-        cover_image: result.posterUrl || prev?.cover_image,
-        cover_image_sm: result.posterSmUrl || result.posterUrl || prev?.cover_image_sm,
-      }));
+        video_aspect: result.aspect || draft.video_aspect || "9:16",
+        cover_image: result.posterUrl || draft.cover_image,
+        cover_image_sm: result.posterSmUrl || result.posterUrl || draft.cover_image_sm,
+      };
+      setDraft(updatedDraft);
+
+      // Auto-persist immediately when editing an existing project so the video is never lost if the drawer closes
+      if (!isNew && updatedDraft.id && updatedDraft.title_es?.trim()) {
+        const saveRes = await fetch("/api/admin/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatedDraft),
+        });
+        const saveJson = (await saveRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          project?: ProjectItem;
+          error?: string;
+        };
+        if (saveRes.ok && saveJson.project) {
+          setDetectedHint(
+            `¡Video subido y guardado en vivo (${result.aspect === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"})!`
+          );
+          onNotify("Video subido a Cloudinary y guardado automáticamente.");
+          onSaved(saveJson.project);
+          return;
+        }
+        setErrorMsg(saveJson.error || "El video subió a Cloudinary, pero falló el guardado. Pulsa Guardar cambios.");
+        return;
+      }
+
       setDetectedHint(
-        `Subido directo a Cloudinary (${result.aspect === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"}) · Portada automática · 0 KB en tu web.`
+        `Subido directo a Cloudinary (${result.aspect === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"}) · Portada automática · Pulsa «Publicar pieza» para guardar.`
       );
-      onNotify("Video subido a nube externa y portada generada.");
+      onNotify("Video subido a Cloudinary. Pulsa Publicar pieza para guardar.");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "No se pudo subir el video.");
+      const raw = err instanceof Error ? err.message : "No se pudo subir el video.";
+      const friendly = /file size too large|maximum is/i.test(raw)
+        ? `Cloudinary rechazó el video por tamaño (${sizeMb.toFixed(1)} MB; máximo 100 MB en plan gratis). Comprímelo primero a MP4 1080p.`
+        : raw;
+      setErrorMsg(friendly);
     } finally {
       setUploadingKind(null);
+      setUploadPct(0);
     }
   };
 
@@ -397,14 +436,22 @@ export function ProjectEditorSheet({
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
                     className="hidden"
-                    onChange={(e) => handleVideoFileSelect(e.target.files?.[0])}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.currentTarget.value = "";
+                      void handleVideoFileSelect(f);
+                    }}
                   />
                   <input
                     ref={coverInputRef}
                     type="file"
                     accept="image/webp,image/jpeg,image/png,image/avif"
                     className="hidden"
-                    onChange={(e) => handleCoverFileSelect(e.target.files?.[0])}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.currentTarget.value = "";
+                      void handleCoverFileSelect(f);
+                    }}
                   />
 
                   <div className="flex flex-wrap gap-2">
@@ -470,6 +517,15 @@ export function ProjectEditorSheet({
                   {videoWarning && (
                     <p className="m-0 rounded-xl bg-[var(--cb-warn-soft)] px-3 py-2 text-[11px] leading-relaxed font-semibold text-[var(--cb-warn)]">
                       {videoWarning}
+                    </p>
+                  )}
+
+                  {errorMsg && (
+                    <p
+                      role="alert"
+                      className="m-0 rounded-xl bg-[var(--cb-down-soft)] px-3 py-2 text-[11.5px] leading-relaxed font-semibold text-[var(--cb-down)]"
+                    >
+                      {errorMsg}
                     </p>
                   )}
 

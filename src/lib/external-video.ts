@@ -78,18 +78,17 @@ export function uploadToCloudinaryDirect(opts: {
           res.height && res.width && res.height > res.width ? "9:16" : "16:9";
 
         if (resourceType === "video") {
-          const optimizedVideo = res.secure_url.replace(
-            "/video/upload/",
-            "/video/upload/f_auto,q_auto:good,vc_auto/"
-          );
+          const optimizedVideo = res.secure_url
+            .replace("/video/upload/", "/video/upload/f_auto,q_auto:good,vc_auto/")
+            .replace(/\.(mov|mkv|avi)$/i, ".mp4");
           const posterBase = res.secure_url.replace(/\.[a-z0-9]+(\?.*)?$/i, ".webp");
           const posterUrl = posterBase.replace(
             "/video/upload/",
-            "/video/upload/so_1,w_1080,f_webp,q_auto/"
+            "/video/upload/so_2,w_1080,f_webp,q_auto:good/"
           );
           const posterSmUrl = posterBase.replace(
             "/video/upload/",
-            "/video/upload/so_1,w_540,f_webp,q_auto/"
+            "/video/upload/so_2,w_640,f_webp,q_auto:good/"
           );
 
           resolve({
