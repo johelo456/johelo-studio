@@ -116,6 +116,7 @@ function ShowcaseBoard({
               alt={title}
               loading="lazy"
               decoding="async"
+              referrerPolicy="no-referrer"
               onError={(e) => {
                 const el = e.currentTarget;
                 if (!el.dataset.fb) {

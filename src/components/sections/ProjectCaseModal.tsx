@@ -118,6 +118,7 @@ export function ProjectCaseModal({
                 alt={title}
                 width={1200}
                 height={800}
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   const el = e.currentTarget;
                   if (!el.dataset.fb) {

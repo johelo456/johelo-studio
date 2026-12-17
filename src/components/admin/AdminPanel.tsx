@@ -2234,24 +2234,29 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                           </label>
                         </div>
 
-                        <ol className="cb-well cb-muted m-0 list-decimal space-y-1.5 rounded-2xl py-3.5 pr-4 pl-7 text-xs leading-relaxed">
-                          <li>
-                            Crea una cuenta gratuita en cloudinary.com y copia tu{" "}
-                            <strong>Cloud Name</strong>.
-                          </li>
-                          <li>
-                            Ve a{" "}
-                            <strong>
-                              Settings → Upload → Upload presets → Add upload preset
-                            </strong>{" "}
-                            y selecciona <strong>Signing Mode: Unsigned</strong>.
-                          </li>
-                          <li>
-                            Guarda el nombre del preset arriba y pulsa{" "}
-                            <strong>Guardar cambios</strong>. También puedes pegar enlaces ilimitados de{" "}
-                            <strong>YouTube No listado</strong> en cualquier momento.
-                          </li>
-                        </ol>
+                        <div className="cb-well space-y-2.5 rounded-2xl p-4 text-xs leading-relaxed">
+                          <p className="m-0 font-bold">
+                            Multi-nube incluido (0 KB en tu servidor · listo para vender a clientes):
+                          </p>
+                          <ul className="cb-muted m-0 list-disc space-y-1.5 pl-5">
+                            <li>
+                              <strong>Cloudinary (subida directa aquí arriba):</strong> ideal para
+                              portadas rápidas y Reels <code>&lt; 100 MB</code> con autoplay fluido
+                              y miniatura automática (<em>Settings → Upload → Unsigned preset</em>).
+                            </li>
+                            <li>
+                              <strong>Google Drive (2 TB / 5 TB sin límite de peso):</strong> sube
+                              cualquier video 4K a tu Drive, dale{" "}
+                              <em>Compartir → Cualquier persona con el enlace</em> y pega la URL en{" "}
+                              <strong>Portafolio &amp; Reels</strong> (detecta el reproductor y la
+                              miniatura automáticamente).
+                            </li>
+                            <li>
+                              <strong>YouTube No listado / Vimeo / Bunny Stream:</strong> pega el
+                              enlace en cualquier proyecto para streaming 4K ilimitado gratis.
+                            </li>
+                          </ul>
+                        </div>
                       </CorbelLand>
 
                       {/* Card 3: Google Calendar Automatic Sync (Apps Script Bridge — $0, never expires!) */}

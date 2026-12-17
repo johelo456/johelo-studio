@@ -152,6 +152,18 @@ export function inferVideoMetadata(rawUrl: string): {
     };
   }
 
+  const gdriveMatch =
+    url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/) ||
+    url.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{15,})/);
+  if (gdriveMatch) {
+    const id = gdriveMatch[1];
+    return {
+      posterUrl: `https://drive.google.com/thumbnail?id=${id}&sz=w1200`,
+      label:
+        "Google Drive detectado (sin límite de 100 MB) · Compártelo como «Cualquier persona con el enlace puede ver».",
+    };
+  }
+
   if (/vimeo\.com\//i.test(url)) {
     return { label: "Video de Vimeo detectado" };
   }

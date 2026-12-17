@@ -355,6 +355,19 @@ export function parseVideoUrl(url?: string): ParsedVideo {
     };
   }
 
+  // Google Drive shared video (uses your own 2TB / 5TB Google Drive with zero 100 MB limit)
+  const gdriveMatch =
+    trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/) ||
+    trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{15,})/);
+  if (gdriveMatch) {
+    const id = gdriveMatch[1];
+    return {
+      kind: "iframe",
+      watchUrl: `https://drive.google.com/file/d/${id}/view`,
+      embedUrl: `https://drive.google.com/file/d/${id}/preview`,
+    };
+  }
+
   // Bunny Stream HLS iframe embed
   const bunnyMatch = trimmed.match(/iframe\.mediadelivery\.net\/(?:embed|play)\/(\d+)\/([a-zA-Z0-9-]+)/i);
   if (bunnyMatch) {

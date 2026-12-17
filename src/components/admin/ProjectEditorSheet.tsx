@@ -414,6 +414,7 @@ export function ProjectEditorSheet({
                   <img
                     src={draft.cover_image || "/media/projects/web-showcase-1.webp"}
                     alt="Vista previa"
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       const el = e.currentTarget;
                       if (!el.dataset.fb) {
@@ -503,7 +504,7 @@ export function ProjectEditorSheet({
                       type="url"
                       value={draft.video_url || ""}
                       onChange={(e) => handleVideoUrlChange(e.target.value)}
-                      placeholder="O pega enlace YouTube No listado / Short / Vimeo / Cloudinary…"
+                      placeholder="O pega enlace Google Drive (5TB) / YouTube No listado / Vimeo / Cloudinary…"
                       className="cb-input h-9 pr-3 pl-8 text-xs"
                     />
                   </div>
