@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   ArrowUpRight,
   Check,
@@ -116,16 +117,19 @@ export function MobileSocialGallery({
           </div>
         </div>
 
-        {/* Sticky Instagram-Style Category Tabs */}
-        <div className="sticky top-0 z-20 border-y border-johelo-ink/12 bg-johelo-paper/94 backdrop-blur-md">
+        {/* Sticky iOS 16–Inspired Segmented Picker (Johelo Paper + Obsidian Ink) */}
+        <div className="sticky top-0 z-20 border-y border-johelo-ink/10 bg-johelo-paper/90 px-3 py-2 backdrop-blur-xl backdrop-saturate-150">
           <div
             role="tablist"
             aria-label={isEs ? "Filtrar galería por disciplina" : "Filter gallery by discipline"}
-            className="grid grid-cols-4"
+            className="grid grid-cols-4 items-center rounded-[13px] bg-johelo-ink/[0.08] p-[3px] shadow-[inset_0_1px_2px_rgba(14,12,10,0.08)]"
           >
-            {tabs.map((tab) => {
+            {tabs.map((tab, i) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
+              const nextActive = i < tabs.length - 1 && activeTab === tabs[i + 1]?.id;
+              const showDivider = i < tabs.length - 1 && !active && !nextActive;
+
               return (
                 <button
                   key={tab.id}
@@ -133,25 +137,38 @@ export function MobileSocialGallery({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-1 py-2 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-johelo-orange ${
-                    active ? "text-johelo-ink" : "text-johelo-ink/52"
+                  className={`relative flex min-h-[40px] cursor-pointer items-center justify-center gap-1 rounded-[10px] border-0 bg-transparent px-1 py-1.5 text-[11px] font-bold tracking-[-0.01em] transition-colors focus-visible:outline-2 focus-visible:outline-johelo-orange ${
+                    active ? "text-johelo-ink" : "text-johelo-ink/60 active:text-johelo-ink"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1">
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </span>
-                  <span
-                    className={`font-mono-tech text-[9.5px] ${
-                      active ? "text-johelo-orange-deep" : "text-johelo-ink/42"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
                   {active && (
+                    <motion.span
+                      layoutId="johelo-mobile-gallery-segment"
+                      transition={{ type: "spring", stiffness: 520, damping: 38, mass: 0.7 }}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-[10px] bg-johelo-paper shadow-[0_2px_7px_rgba(14,12,10,0.14),0_0_0_0.5px_rgba(14,12,10,0.07)]"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1">
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        active ? "text-johelo-orange-deep" : "text-johelo-ink/50"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`font-mono-tech text-[9.5px] font-bold tabular-nums ${
+                        active ? "text-johelo-orange-deep" : "text-johelo-ink/40"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </span>
+                  {showDivider && (
                     <span
                       aria-hidden="true"
-                      className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-johelo-orange"
+                      className="pointer-events-none absolute top-2.5 right-0 bottom-2.5 w-px bg-johelo-ink/14"
                     />
                   )}
                 </button>

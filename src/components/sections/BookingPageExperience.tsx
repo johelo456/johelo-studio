@@ -113,8 +113,60 @@ export function BookingPageExperience({
                 </p>
               </div>
 
-              {/* Editorial hairline process list — below calendar on mobile, left column on desktop */}
-              <ol className="m-0 divide-y divide-johelo-paper/12 border-y border-johelo-paper/12 list-none p-0 text-[13.5px] sm:text-[14px] lg:mt-9">
+              {/* Mobile iOS 16 Inset Grouped Process List (< 1024px) */}
+              <div className="overflow-hidden rounded-[20px] border border-white/10 bg-johelo-ink-soft/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] lg:hidden">
+                {[
+                  {
+                    Icon: CalendarCheck,
+                    tone: "bg-johelo-green/18 text-johelo-green border-johelo-green/30",
+                    title: isEs ? "1. Elige día y formato" : "1. Pick date & format",
+                    body: isEs
+                      ? "Videollamada o reunión presencial en Bucaramanga."
+                      : "Video call or in-person meeting in Bucaramanga.",
+                  },
+                  {
+                    Icon: MessageSquareText,
+                    tone: "bg-johelo-orange/18 text-johelo-orange border-johelo-orange/30",
+                    title: isEs ? "2. Chat privado inmediato" : "2. Instant private chat",
+                    body: isEs
+                      ? "Pega enlaces o videos de referencia y cargan ahí mismo."
+                      : "Paste reference links or videos that preview inline.",
+                  },
+                  {
+                    Icon: Lock,
+                    tone: "bg-johelo-gold/18 text-johelo-gold border-johelo-gold/30",
+                    title: isEs ? "3. WhatsApp al arrancar" : "3. Direct WhatsApp unlock",
+                    body: isEs
+                      ? "Se habilita directo en tu sala cuando confirmas el adelanto."
+                      : "Unlocks directly inside your room once your deposit clears.",
+                  },
+                ].map((step, idx, arr) => (
+                  <div key={step.title}>
+                    <div className="flex items-center gap-3.5 px-4 py-3.5">
+                      <span
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border ${step.tone}`}
+                        aria-hidden="true"
+                      >
+                        <step.Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="m-0 text-[13.5px] font-semibold tracking-[-0.01em] text-johelo-paper">
+                          {step.title}
+                        </p>
+                        <p className="m-0 mt-0.5 text-[12px] leading-snug text-johelo-paper/62">
+                          {step.body}
+                        </p>
+                      </div>
+                    </div>
+                    {idx < arr.length - 1 && (
+                      <div aria-hidden="true" className="ml-[64px] h-px bg-white/[0.08]" />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Editorial hairline process list (untouched >= 1024px) */}
+              <ol className="m-0 hidden divide-y divide-johelo-paper/12 border-y border-johelo-paper/12 list-none p-0 text-[14px] lg:mt-9 lg:block">
                 <li className="flex items-start gap-3.5 py-3.5 sm:py-4">
                   <CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-johelo-green" aria-hidden="true" />
                   <span className="text-johelo-paper/82">

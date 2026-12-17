@@ -2,7 +2,17 @@
 
 import { useEffect, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { ArrowUpRight, CheckCircle2, Send } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronRight,
+  Film,
+  Globe,
+  Package,
+  Palette,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { SiteHeader } from "@/components/ui/johelo-kinetic-hero";
 import { MobileBottomDock } from "@/components/ui/mobile-bottom-dock";
 import { PricingSection } from "@/components/ui/pricing";
@@ -298,7 +308,121 @@ export function PlansPageExperience({
             </span>
           </div>
 
-          <div className="space-y-3 sm:space-y-4">
+          {/* Mobile-only iOS 16 Inset Grouped List (DetailedTableView · Dark · Large adapted to Johelo) */}
+          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-johelo-ink-soft/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] md:hidden">
+            {(services && services.length > 0
+              ? services.map((srv) => ({
+                  id: srv.id,
+                  category: srv.category,
+                  isPrimary: srv.is_primary === 1,
+                  title: isEs ? srv.title_es : srv.title_en,
+                  desc: isEs ? srv.note_es : srv.note_en,
+                  priceLabel:
+                    (currency === "COP"
+                      ? srv.price_hint_es || srv.price_hint_en
+                      : srv.price_hint_en || srv.price_hint_es) ||
+                    (isEs ? "A medida" : "Custom"),
+                  href: `/agendar?service=${encodeURIComponent(isEs ? srv.title_es : srv.title_en)}&plan=${encodeURIComponent(isEs ? srv.title_es : srv.title_en)}`,
+                }))
+              : SINGLE_PIECES.map((piece) => {
+                  const title = isEs ? piece.titleEs : piece.titleEn;
+                  const amount = currency === "COP" ? piece.priceCop : piece.priceUsd;
+                  return {
+                    id: piece.id,
+                    category:
+                      piece.id === "piece-video"
+                        ? ("video" as const)
+                        : piece.id === "piece-packaging" || piece.id === "piece-print"
+                          ? ("packaging" as const)
+                          : piece.id === "piece-logo" || piece.id === "piece-identity"
+                            ? ("identity" as const)
+                            : ("web" as const),
+                    isPrimary: piece.id === "piece-video",
+                    title,
+                    desc: isEs ? piece.descEs : piece.descEn,
+                    priceLabel:
+                      amount !== null
+                        ? new Intl.NumberFormat(currency === "COP" ? "es-CO" : "en-US", {
+                            style: "currency",
+                            currency,
+                            maximumFractionDigits: 0,
+                          }).format(amount)
+                        : isEs
+                          ? "A medida"
+                          : "Custom",
+                    href: `/agendar?service=${encodeURIComponent(isEs ? piece.serviceEs : piece.serviceEn)}&plan=${encodeURIComponent(title)}`,
+                  };
+                })
+            ).map((row, idx, arr) => {
+              const Icon =
+                row.category === "video"
+                  ? Film
+                  : row.category === "web"
+                    ? Globe
+                    : row.category === "identity"
+                      ? Palette
+                      : row.category === "packaging"
+                        ? Package
+                        : Sparkles;
+              const badgeTone =
+                row.category === "video"
+                  ? "bg-johelo-orange/18 text-johelo-orange border-johelo-orange/30"
+                  : row.category === "web"
+                    ? "bg-johelo-paper/12 text-johelo-paper border-johelo-paper/20"
+                    : row.category === "identity"
+                      ? "bg-johelo-green/18 text-johelo-green border-johelo-green/30"
+                      : "bg-johelo-gold/18 text-johelo-gold border-johelo-gold/30";
+
+              return (
+                <div key={row.id}>
+                  <a
+                    href={row.href}
+                    className="flex min-h-[68px] items-center gap-3.5 px-4 py-3.5 text-johelo-paper no-underline transition-colors active:bg-white/[0.06]"
+                  >
+                    <span
+                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border ${badgeTone}`}
+                      aria-hidden="true"
+                    >
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="m-0 truncate text-[14.5px] font-semibold tracking-[-0.015em] text-johelo-paper">
+                          {row.title}
+                        </h3>
+                        {row.isPrimary && (
+                          <span
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-johelo-orange"
+                            aria-label={isEs ? "Servicio estrella" : "Top pick"}
+                          />
+                        )}
+                      </div>
+                      {row.desc && (
+                        <p className="m-0 mt-0.5 line-clamp-1 text-[12px] text-johelo-paper/58">
+                          {row.desc}
+                        </p>
+                      )}
+                      <p className="font-mono-tech m-0 mt-1 text-[11.5px] font-bold text-johelo-orange tabular-nums">
+                        {row.priceLabel}
+                      </p>
+                    </div>
+
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-johelo-paper/35"
+                      aria-hidden="true"
+                    />
+                  </a>
+                  {idx < arr.length - 1 && (
+                    <div aria-hidden="true" className="ml-[68px] h-px bg-white/[0.08]" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Editorial Rows (Untouched on >= 768px) */}
+          <div className="hidden space-y-4 md:block">
             {services && services.length > 0
               ? services.map((srv) => {
                   const title = isEs ? srv.title_es : srv.title_en;
