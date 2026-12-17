@@ -23,6 +23,7 @@ import type {
   ReviewsPublicState,
   ServiceItem,
   SiteSettings,
+  StudioEventItem,
 } from "./types";
 
 function getDB(): D1Database | null {
@@ -237,6 +238,17 @@ async function ensureSchema(db: D1Database): Promise<void> {
       published_at TEXT NOT NULL DEFAULT '',
       source TEXT NOT NULL DEFAULT 'google_places' CHECK (source IN ('google_places', 'google_webhook', 'manual')),
       visible INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS studio_events (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      start_iso TEXT NOT NULL,
+      end_iso TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT 'orange',
+      category TEXT NOT NULL DEFAULT 'Producción',
+      tags_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
   ]);
@@ -970,25 +982,43 @@ export async function listBookings(): Promise<BookingItem[]> {
 
 export async function updateBooking(
   id: string,
-  patch: { status?: BookingStatus; payment_confirmed?: number }
+  patch: {
+    status?: BookingStatus;
+    payment_confirmed?: number;
+    requested_date?: string;
+    requested_slot?: string;
+  }
 ): Promise<void> {
   const db = getDB();
   if (!db) throw new Error("Base de datos D1 no disponible.");
   await ensureSchema(db);
 
-  if (patch.status !== undefined && patch.payment_confirmed !== undefined) {
-    await db
-      .prepare("UPDATE bookings SET status = ?, payment_confirmed = ? WHERE id = ?")
-      .bind(patch.status, patch.payment_confirmed ? 1 : 0, id)
-      .run();
-  } else if (patch.status !== undefined) {
-    await db.prepare("UPDATE bookings SET status = ? WHERE id = ?").bind(patch.status, id).run();
-  } else if (patch.payment_confirmed !== undefined) {
-    await db
-      .prepare("UPDATE bookings SET payment_confirmed = ? WHERE id = ?")
-      .bind(patch.payment_confirmed ? 1 : 0, id)
-      .run();
+  const sets: string[] = [];
+  const binds: (string | number)[] = [];
+
+  if (patch.status !== undefined) {
+    sets.push("status = ?");
+    binds.push(patch.status);
   }
+  if (patch.payment_confirmed !== undefined) {
+    sets.push("payment_confirmed = ?");
+    binds.push(patch.payment_confirmed ? 1 : 0);
+  }
+  if (patch.requested_date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(patch.requested_date)) {
+    sets.push("requested_date = ?");
+    binds.push(patch.requested_date);
+  }
+  if (patch.requested_slot !== undefined && /^\d{2}:\d{2}$/.test(patch.requested_slot)) {
+    sets.push("requested_slot = ?");
+    binds.push(patch.requested_slot);
+  }
+
+  if (!sets.length) return;
+  binds.push(id);
+  await db
+    .prepare(`UPDATE bookings SET ${sets.join(", ")} WHERE id = ?`)
+    .bind(...binds)
+    .run();
 }
 
 export async function listBookingMessages(bookingId: string): Promise<ChatMessageItem[]> {
@@ -1303,4 +1333,105 @@ export async function updateGoogleReviewsMeta(meta: {
       meta.google_reviews_last_sync
     )
     .run();
+}
+
+// ---------- Studio Calendar Events (Admin Event Manager) ----------
+
+interface StudioEventRow {
+  id: string;
+  title: string;
+  description: string;
+  start_iso: string;
+  end_iso: string;
+  color: string;
+  category: string;
+  tags_json: string;
+  created_at: string;
+}
+
+export async function listStudioEvents(): Promise<StudioEventItem[]> {
+  const db = getDB();
+  if (!db) return [];
+  try {
+    await ensureSchema(db);
+    const res = await db
+      .prepare("SELECT * FROM studio_events ORDER BY start_iso ASC LIMIT 250")
+      .all<StudioEventRow>();
+    return (res.results ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      start_iso: row.start_iso,
+      end_iso: row.end_iso,
+      color: row.color || "orange",
+      category: row.category || "Producción",
+      tags: parseJsonArray<string>(row.tags_json, []),
+      created_at: row.created_at,
+    }));
+  } catch (err) {
+    console.error(JSON.stringify({ event: "list_studio_events_error", error: String(err) }));
+    return [];
+  }
+}
+
+export async function upsertStudioEvent(input: {
+  id?: string;
+  title: string;
+  description?: string;
+  start_iso: string;
+  end_iso: string;
+  color?: string;
+  category?: string;
+  tags?: string[];
+}): Promise<StudioEventItem> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+
+  const title = (input.title || "").trim().slice(0, 140);
+  if (!title) throw new Error("Escribe un título para el evento.");
+  const start_iso = (input.start_iso || "").trim().slice(0, 40);
+  const end_iso = (input.end_iso || "").trim().slice(0, 40);
+  if (!start_iso || !end_iso) throw new Error("Indica fecha y hora de inicio y fin.");
+
+  const id = (input.id || "").trim() || `ev-${crypto.randomUUID().slice(0, 10)}`;
+  const description = (input.description || "").trim().slice(0, 800);
+  const color = (input.color || "orange").trim().slice(0, 24);
+  const category = (input.category || "Producción").trim().slice(0, 60);
+  const tags = Array.isArray(input.tags) ? input.tags.filter(Boolean).slice(0, 8) : [];
+
+  await db
+    .prepare(
+      `INSERT INTO studio_events (id, title, description, start_iso, end_iso, color, category, tags_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         title = excluded.title,
+         description = excluded.description,
+         start_iso = excluded.start_iso,
+         end_iso = excluded.end_iso,
+         color = excluded.color,
+         category = excluded.category,
+         tags_json = excluded.tags_json`
+    )
+    .bind(id, title, description, start_iso, end_iso, color, category, JSON.stringify(tags))
+    .run();
+
+  return {
+    id,
+    title,
+    description,
+    start_iso,
+    end_iso,
+    color,
+    category,
+    tags,
+    created_at: new Date().toISOString(),
+  };
+}
+
+export async function deleteStudioEvent(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.prepare("DELETE FROM studio_events WHERE id = ?").bind(id).run();
 }

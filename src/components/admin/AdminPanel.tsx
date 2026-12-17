@@ -45,7 +45,7 @@ import { JoheloLogo } from "@/components/ui/johelo-logo";
 import { InlineLinkPreview } from "@/components/chat/InlineLinkPreview";
 import { ProjectEditorSheet } from "./ProjectEditorSheet";
 import { GoogleReviewsAdminCard } from "./GoogleReviewsAdminCard";
-import { AdminAvailabilityCalendar } from "./AdminAvailabilityCalendar";
+import { JoheloEventManager } from "@/components/ui/event-manager";
 import {
   CORBEL_EXPO,
   CORBEL_STYLE,
@@ -78,6 +78,7 @@ import type {
   ProjectItem,
   ServiceItem,
   SiteSettings,
+  StudioEventItem,
 } from "@/lib/types";
 
 interface DashboardState {
@@ -88,6 +89,7 @@ interface DashboardState {
   availability: AvailabilityDay[];
   bookings: BookingItem[];
   googleReviews?: GoogleReviewItem[];
+  studioEvents?: StudioEventItem[];
 }
 
 type AdminTab = "clients" | "projects" | "plans_calendar" | "settings";
@@ -799,6 +801,76 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
     if (res.ok) {
       notify(`Disponibilidad del ${selectedDate} guardada.`);
       await fetchDashboard(true);
+    }
+  };
+
+  const handleBookingReschedule = async (
+    bookingId: string,
+    requestedDate: string,
+    requestedSlot: string
+  ) => {
+    const res = await fetch("/api/admin/bookings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: bookingId,
+        requested_date: requestedDate,
+        requested_slot: requestedSlot,
+      }),
+    });
+    if (res.ok) {
+      notify(`Cita reprogramada al ${requestedDate} · ${requestedSlot}.`);
+      await fetchDashboard(true);
+    }
+  };
+
+  const handleStudioEventSave = async (payload: {
+    id?: string;
+    title: string;
+    description: string;
+    start_iso: string;
+    end_iso: string;
+    color: string;
+    category: string;
+    tags: string[];
+  }) => {
+    const res = await fetch("/api/admin/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      studioEvents?: StudioEventItem[];
+      error?: string;
+    };
+    if (res.ok && json.ok) {
+      if (json.studioEvents) {
+        setData((prev) => (prev ? { ...prev, studioEvents: json.studioEvents } : prev));
+      } else {
+        await fetchDashboard(true);
+      }
+      notify(payload.id ? "Evento actualizado." : "Evento creado en tu agenda.");
+    } else {
+      notify(json.error || "No se pudo guardar el evento.");
+    }
+  };
+
+  const handleStudioEventDelete = async (id: string) => {
+    const res = await fetch(`/api/admin/events?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      studioEvents?: StudioEventItem[];
+    };
+    if (res.ok && json.ok) {
+      if (json.studioEvents) {
+        setData((prev) => (prev ? { ...prev, studioEvents: json.studioEvents } : prev));
+      } else {
+        await fetchDashboard(true);
+      }
+      notify("Evento eliminado.");
     }
   };
 
@@ -2095,18 +2167,25 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                           </div>
                         </div>
                       ) : (
-                        <AdminAvailabilityCalendar
+                        <JoheloEventManager
                           availability={data.availability}
                           bookings={data.bookings}
+                          studioEvents={data.studioEvents || []}
                           selectedDate={selectedDate}
                           onSelectDate={setSelectedDate}
                           availDraft={availDraft}
-                          onChangeDraft={setAvailDraft}
-                          onSubmit={handleSaveAvailability}
+                          onChangeAvailDraft={setAvailDraft}
+                          onSaveAvailability={handleSaveAvailability}
                           onOpenBookingChat={(bookingId) => {
                             setActiveBookingId(bookingId);
                             go("clients");
                           }}
+                          onBookingReschedule={handleBookingReschedule}
+                          onBookingStatusChange={async (bookingId, status) => {
+                            await handleBookingPatch(bookingId, { status });
+                          }}
+                          onStudioEventSave={handleStudioEventSave}
+                          onStudioEventDelete={handleStudioEventDelete}
                         />
                       )}
                     </div>

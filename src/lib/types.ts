@@ -186,6 +186,18 @@ export interface ReviewsPublicState {
   reviews: GoogleReviewItem[];
 }
 
+export interface StudioEventItem {
+  id: string;
+  title: string;
+  description: string;
+  start_iso: string; // ISO string
+  end_iso: string;   // ISO string
+  color: string;     // orange | green | blue | purple | red | gold
+  category: string;
+  tags: string[];
+  created_at: string;
+}
+
 export interface PortfolioPayload {
   settings: SiteSettings;
   projects: ProjectItem[];

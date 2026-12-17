@@ -11,6 +11,8 @@ export const PATCH: APIRoute = async ({ request }) => {
       id?: string;
       status?: BookingStatus;
       payment_confirmed?: boolean | number;
+      requested_date?: string;
+      requested_slot?: string;
     };
     const id = String(body.id || "").trim();
     if (!id) {
@@ -20,7 +22,12 @@ export const PATCH: APIRoute = async ({ request }) => {
       });
     }
 
-    const patch: { status?: BookingStatus; payment_confirmed?: number } = {};
+    const patch: {
+      status?: BookingStatus;
+      payment_confirmed?: number;
+      requested_date?: string;
+      requested_slot?: string;
+    } = {};
     if (body.status !== undefined) {
       patch.status =
         body.status === "confirmed" || body.status === "completed" || body.status === "archived"
@@ -29,6 +36,12 @@ export const PATCH: APIRoute = async ({ request }) => {
     }
     if (body.payment_confirmed !== undefined) {
       patch.payment_confirmed = body.payment_confirmed ? 1 : 0;
+    }
+    if (typeof body.requested_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.requested_date)) {
+      patch.requested_date = body.requested_date;
+    }
+    if (typeof body.requested_slot === "string" && /^\d{2}:\d{2}$/.test(body.requested_slot)) {
+      patch.requested_slot = body.requested_slot;
     }
 
     await updateBooking(id, patch);
