@@ -144,7 +144,7 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
   const [theme, setTheme] = useState<CorbelTheme>("light");
   const [palette, setPalette] = useState<CorbelPalette>("mono");
   const [tab, setTab] = useState<AdminTab>("clients");
-  const [subTab, setSubTab] = useState<"plans" | "calendar">("plans");
+  const [subTab, setSubTab] = useState<"plans" | "services" | "calendar">("plans");
 
   const [data, setData] = useState<DashboardState | null>(null);
   const [loading, setLoading] = useState(initiallyAuthenticated);
@@ -172,7 +172,7 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
     isNew: boolean;
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
-    kind: "project" | "plan" | "booking";
+    kind: "project" | "plan" | "service" | "booking";
     id: string;
     title: string;
   } | null>(null);
@@ -221,6 +221,20 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
     period_en: string;
     features_es_text: string;
     features_en_text: string;
+  } | null>(null);
+
+  // Individual services editor state
+  const [editingService, setEditingService] = useState<{
+    id?: string;
+    sort_order: number;
+    is_primary: number;
+    category: ProjectCategory;
+    title_es: string;
+    title_en: string;
+    note_es: string;
+    note_en: string;
+    price_hint_es: string;
+    price_hint_en: string;
   } | null>(null);
 
   // Availability editor state
@@ -623,6 +637,8 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
         ? `/api/admin/projects?id=${encodeURIComponent(id)}`
         : kind === "booking"
         ? `/api/admin/bookings?id=${encodeURIComponent(id)}`
+        : kind === "service"
+        ? `/api/admin/services?id=${encodeURIComponent(id)}`
         : `/api/admin/plans?id=${encodeURIComponent(id)}`;
     const res = await fetch(endpoint, { method: "DELETE" });
     setConfirmDelete(null);
@@ -636,6 +652,8 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
           ? "Proyecto eliminado."
           : kind === "booking"
           ? "Datos e historial del cliente eliminados (Habeas Data)."
+          : kind === "service"
+          ? "Servicio individual eliminado."
           : "Plan eliminado."
       );
       await fetchDashboard(true);
@@ -787,6 +805,21 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
     if (res.ok) {
       notify("Plan actualizado en /planes.");
       setEditingPlan(null);
+      await fetchDashboard(true);
+    }
+  };
+
+  const handleSaveService = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingService) return;
+    const res = await fetch("/api/admin/services", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editingService),
+    });
+    if (res.ok) {
+      notify("Servicio individual actualizado en /planes e inicio.");
+      setEditingService(null);
       await fetchDashboard(true);
     }
   };
@@ -1944,12 +1977,13 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                   {tab === "plans_calendar" && (
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <CorbelSegmented<"plans" | "calendar">
-                          label="Sección de planes o agenda"
+                        <CorbelSegmented<"plans" | "services" | "calendar">
+                          label="Sección de planes, servicios individuales o agenda"
                           value={subTab}
                           onChange={setSubTab}
                           items={[
                             { id: "plans", label: "Planes (COP / USD)" },
+                            { id: "services", label: "Servicios individuales" },
                             { id: "calendar", label: "Disponibilidad calendario" },
                           ]}
                         />
@@ -1979,6 +2013,29 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                           >
                             <Plus className="h-4 w-4" />
                             Nuevo plan
+                          </button>
+                        )}
+
+                        {subTab === "services" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingService({
+                                sort_order: data.services.length + 1,
+                                is_primary: 0,
+                                category: "video",
+                                title_es: "",
+                                title_en: "",
+                                note_es: "",
+                                note_en: "",
+                                price_hint_es: "Desde $220.000 COP",
+                                price_hint_en: "From $60 USD",
+                              })
+                            }
+                            className="cb-btn cb-btn-accent cb-btn-sm"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Nuevo servicio
                           </button>
                         )}
                       </div>
@@ -2155,6 +2212,215 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                                         kind: "plan",
                                         id: pl.id,
                                         title: pl.name_es,
+                                      })
+                                    }
+                                    className="cb-btn cb-btn-ghost h-8 w-8 p-0 hover:!text-[var(--cb-down)]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : subTab === "services" ? (
+                        <div className="space-y-4">
+                          {editingService && (
+                            <form
+                              onSubmit={handleSaveService}
+                              className="cb-pane space-y-3 p-5"
+                            >
+                              <div className="flex items-center justify-between">
+                                <h3 className="m-0 text-sm font-bold">
+                                  {editingService.id
+                                    ? "Editar servicio individual"
+                                    : "Crear servicio individual"}
+                                </h3>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingService(null)}
+                                  className="cb-btn cb-btn-ghost cb-btn-sm"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <input
+                                  required
+                                  placeholder="Nombre del servicio (ES)"
+                                  value={editingService.title_es}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      title_es: e.target.value,
+                                    })
+                                  }
+                                  className="cb-input"
+                                />
+                                <input
+                                  placeholder="Service title (EN)"
+                                  value={editingService.title_en}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      title_en: e.target.value,
+                                    })
+                                  }
+                                  className="cb-input"
+                                />
+                                <select
+                                  value={editingService.category}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      category: e.target.value as ProjectCategory,
+                                    })
+                                  }
+                                  className="cb-input"
+                                >
+                                  <option value="web">Web</option>
+                                  <option value="video">Video &amp; Reels</option>
+                                  <option value="identity">Identidad</option>
+                                  <option value="packaging">Empaques / Impresos</option>
+                                </select>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <input
+                                  required
+                                  placeholder="Precio guía ES (ej. Desde $220.000 COP)"
+                                  value={editingService.price_hint_es}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      price_hint_es: e.target.value,
+                                    })
+                                  }
+                                  className="cb-input"
+                                />
+                                <input
+                                  placeholder="Price hint EN (e.g. From $60 USD)"
+                                  value={editingService.price_hint_en}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      price_hint_en: e.target.value,
+                                    })
+                                  }
+                                  className="cb-input"
+                                />
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    placeholder="Orden"
+                                    title="Orden de aparición"
+                                    value={editingService.sort_order}
+                                    onChange={(e) =>
+                                      setEditingService({
+                                        ...editingService,
+                                        sort_order: Number(e.target.value) || 1,
+                                      })
+                                    }
+                                    className="cb-input w-20"
+                                  />
+                                  <label className="cb-well flex h-10 flex-1 cursor-pointer items-center gap-2 rounded-[14px] px-3 text-xs font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(editingService.is_primary)}
+                                      onChange={(e) =>
+                                        setEditingService({
+                                          ...editingService,
+                                          is_primary: e.target.checked ? 1 : 0,
+                                        })
+                                      }
+                                      className="h-4 w-4 accent-[var(--cb-primary)]"
+                                    />
+                                    Servicio estrella
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <textarea
+                                  rows={2}
+                                  placeholder="Qué incluye / descripción corta (ES)"
+                                  value={editingService.note_es}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      note_es: e.target.value,
+                                    })
+                                  }
+                                  className="cb-textarea"
+                                />
+                                <textarea
+                                  rows={2}
+                                  placeholder="Short description (EN — opcional)"
+                                  value={editingService.note_en}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      note_en: e.target.value,
+                                    })
+                                  }
+                                  className="cb-textarea"
+                                />
+                              </div>
+
+                              <button type="submit" className="cb-btn cb-btn-ink">
+                                <Save className="h-3.5 w-3.5" />
+                                Guardar servicio individual
+                              </button>
+                            </form>
+                          )}
+
+                          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+                            {data.services.map((srv) => (
+                              <div
+                                key={srv.id}
+                                className="cb-pane flex flex-col justify-between p-5"
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="cb-muted text-[11px] font-bold uppercase">
+                                      {CATEGORY_LABELS[srv.category] || srv.category}
+                                    </span>
+                                    {srv.is_primary === 1 && (
+                                      <span className="rounded-full bg-[var(--cb-primary-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--cb-primary-ink)]">
+                                        Estrella
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h3 className="m-0 mt-1 text-base font-bold">{srv.title_es}</h3>
+                                  <p className="mt-1 mb-0 text-sm font-bold text-[var(--cb-primary-ink)]">
+                                    {srv.price_hint_es || "A cotizar"}
+                                  </p>
+                                  {srv.note_es && (
+                                    <p className="cb-muted mt-2 mb-0 line-clamp-2 text-xs leading-relaxed">
+                                      {srv.note_es}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="mt-4 flex items-center justify-between border-t border-[var(--cb-line)] pt-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingService({ ...srv })}
+                                    className="cb-btn cb-btn-sm"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Eliminar ${srv.title_es}`}
+                                    onClick={() =>
+                                      setConfirmDelete({
+                                        kind: "service",
+                                        id: srv.id,
+                                        title: srv.title_es,
                                       })
                                     }
                                     className="cb-btn cb-btn-ghost h-8 w-8 p-0 hover:!text-[var(--cb-down)]"
@@ -2813,6 +3079,8 @@ export function AdminPanel({ initiallyAuthenticated }: { initiallyAuthenticated:
                     <p className="cb-muted mt-1 mb-0 text-xs leading-relaxed">
                       {confirmDelete.kind === "booking"
                         ? "Esta acción eliminará definitivamente los datos personales y el historial de chat de este cliente (Derecho de supresión · Habeas Data)."
+                        : confirmDelete.kind === "service"
+                        ? "Esta acción quitará este servicio individual de /planes y del inicio inmediatamente."
                         : "Esta acción lo quitará de tu portafolio inmediatamente."}
                     </p>
                   </div>

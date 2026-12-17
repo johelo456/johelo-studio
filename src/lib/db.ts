@@ -815,6 +815,13 @@ export async function upsertService(input: Partial<ServiceItem>): Promise<Servic
   return item;
 }
 
+export async function deleteService(id: string): Promise<void> {
+  const db = getDB();
+  if (!db) throw new Error("Base de datos D1 no disponible.");
+  await ensureSchema(db);
+  await db.prepare("DELETE FROM services WHERE id = ?").bind(id).run();
+}
+
 export async function upsertAvailabilityDay(day: AvailabilityDay): Promise<AvailabilityDay> {
   const db = getDB();
   if (!db) throw new Error("Base de datos D1 no disponible.");
