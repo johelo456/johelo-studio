@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ExternalLink, Play, X } from "lucide-react";
-import { CATEGORY_LABELS, UI_COPY, parseVideoUrl } from "@/lib/i18n";
+import { CATEGORY_LABELS, UI_COPY, getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
 import type { Lang, ProjectItem } from "@/lib/types";
 
 interface ProjectCaseModalProps {
@@ -191,7 +191,7 @@ export function ProjectCaseModal({
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-johelo-paper/16 px-4 py-2 text-xs font-semibold text-johelo-paper no-underline hover:bg-johelo-paper/8"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              {t.visitLive}
+              {getPublishedLinkLabel(project.live_url, project.category, lang)}
             </a>
           ) : (
             <span className="text-xs text-johelo-paper/50">Johelo Studio · {project.year}</span>

@@ -173,14 +173,36 @@ export function inferVideoMetadata(rawUrl: string): {
   }
 
   if (/res\.cloudinary\.com\/.+\/video\/upload\//i.test(url)) {
-    const posterBase = url
-      .replace(/\/video\/upload\/[^/]+\//, "/video/upload/")
-      .replace(/\.[a-z0-9]+(\?.*)?$/i, ".webp");
+    const poster = buildCloudinaryPosterAtSecond(url, 2);
     return {
-      posterUrl: posterBase.replace("/video/upload/", "/video/upload/so_1,w_1080,f_webp,q_auto/"),
+      posterUrl: poster?.posterUrl,
       label: "Video CDN de Cloudinary detectado",
     };
   }
 
   return {};
+}
+
+/**
+ * Generates instant zero-upload WebP poster thumbnails at any exact second (`so_<sec>`)
+ * from a Cloudinary video URL — powers the Reel cover frame picker inside `/admin`.
+ */
+export function buildCloudinaryPosterAtSecond(
+  videoUrl: string,
+  seconds: number
+): { posterUrl: string; posterSmUrl: string; thumbUrl: string } | null {
+  const m = videoUrl
+    .trim()
+    .match(
+      /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(?:[^/]+\/)*?(v\d+\/.+?)(?:\.[a-z0-9]+)?(?:\?.*)?$/i
+    );
+  if (!m) return null;
+  const base = m[1];
+  const assetPath = m[2];
+  const sec = Math.max(0, Math.round(seconds * 10) / 10);
+  return {
+    posterUrl: `${base}so_${sec},w_1080,f_webp,q_auto:good/${assetPath}.webp`,
+    posterSmUrl: `${base}so_${sec},w_640,f_webp,q_auto:good/${assetPath}.webp`,
+    thumbUrl: `${base}so_${sec},w_240,f_webp,q_auto/${assetPath}.webp`,
+  };
 }

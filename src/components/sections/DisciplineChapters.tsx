@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowUpRight, ExternalLink, Maximize2, Play, X } from "lucide-react";
 import { ChapterTicker, TransformBox, TriadMarks } from "@/components/ui/brutalist-motifs";
-import { CATEGORY_LABELS, parseVideoUrl } from "@/lib/i18n";
+import { CATEGORY_LABELS, getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
 import type { Lang, ProjectCategory, ProjectItem } from "@/lib/types";
 
 interface DisciplineChaptersProps {
@@ -193,7 +193,7 @@ function ShowcaseBoard({
                   : "border-johelo-paper/18 text-johelo-paper hover:bg-johelo-paper hover:text-johelo-ink"
               }`}
             >
-              <span>{isEs ? "Ver sitio" : "Live"}</span>
+              <span>{getPublishedLinkLabel(project.live_url, project.category, lang)}</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           )}

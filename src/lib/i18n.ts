@@ -389,3 +389,23 @@ export function parseVideoUrl(url?: string): ParsedVideo {
 
   return null;
 }
+
+export function getPublishedLinkLabel(
+  url: string | undefined,
+  category: ProjectCategory,
+  lang: Lang
+): string {
+  const isEs = lang === "es";
+  const u = (url || "").trim().toLowerCase();
+  if (u.includes("instagram.com")) return isEs ? "Ver en Instagram" : "View on Instagram";
+  if (u.includes("tiktok.com")) return isEs ? "Ver en TikTok" : "View on TikTok";
+  if (u.includes("youtube.com") || u.includes("youtu.be"))
+    return isEs ? "Ver en YouTube" : "View on YouTube";
+  if (u.includes("behance.net")) return isEs ? "Ver en Behance" : "View on Behance";
+  if (u.includes("facebook.com") || u.includes("fb.watch"))
+    return isEs ? "Ver en Facebook" : "View on Facebook";
+  if (u.includes("vimeo.com")) return isEs ? "Ver en Vimeo" : "View on Vimeo";
+  if (u.includes("linkedin.com")) return isEs ? "Ver en LinkedIn" : "View on LinkedIn";
+  if (category === "video") return isEs ? "Ver publicación" : "View post";
+  return isEs ? "Ver sitio" : "Live site";
+}

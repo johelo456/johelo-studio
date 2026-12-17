@@ -1,21 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Camera,
   Check,
   ChevronDown,
   Clapperboard,
   CloudUpload,
+  ExternalLink,
   Film,
   Image as ImageIcon,
   Layers,
   Link2,
   Monitor,
+  Play,
   Smartphone,
   Sparkles,
   X,
 } from "lucide-react";
-import { inferVideoMetadata, uploadToCloudinaryDirect } from "@/lib/external-video";
+import {
+  buildCloudinaryPosterAtSecond,
+  inferVideoMetadata,
+  uploadToCloudinaryDirect,
+} from "@/lib/external-video";
+import { getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
 import type { ProjectCategory, ProjectItem, SiteSettings, VideoAspect } from "@/lib/types";
 
 interface ProjectEditorSheetProps {
@@ -95,9 +103,96 @@ export function ProjectEditorSheet({
   const [checkingVideo, setCheckingVideo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [capturingFrame, setCapturingFrame] = useState(false);
+  const [showEmbedPlayer, setShowEmbedPlayer] = useState(false);
 
   const videoInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
+
+  const parsedVideo = useMemo(() => parseVideoUrl(draft.video_url), [draft.video_url]);
+
+  const isCloudinaryVideo = useMemo(
+    () => Boolean(draft.video_url && buildCloudinaryPosterAtSecond(draft.video_url, 1)),
+    [draft.video_url]
+  );
+
+  const keyframeChoices = useMemo(() => {
+    if (!draft.video_url || !isCloudinaryVideo) return [];
+    const dur = videoDuration > 1 ? videoDuration : 12;
+    const fractions = [0.05, 0.25, 0.5, 0.72, 0.9];
+    return fractions.map((f) => {
+      const sec = Math.max(0.2, Math.round(dur * f * 10) / 10);
+      const urls = buildCloudinaryPosterAtSecond(draft.video_url!, sec)!;
+      return { sec, ...urls };
+    });
+  }, [draft.video_url, isCloudinaryVideo, videoDuration]);
+
+  useEffect(() => {
+    setVideoDuration(0);
+    setVideoCurrentTime(0);
+    setShowEmbedPlayer(false);
+  }, [draft.video_url]);
+
+  const formatTimecode = (sec: number) => {
+    const safe = Math.max(0, sec);
+    const m = Math.floor(safe / 60);
+    const s = Math.floor(safe % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
+
+  const applyFrameAtSecond = async (sec: number) => {
+    const cleanSec = Math.max(0, Math.round(sec * 10) / 10);
+    if (draft.video_url) {
+      const cloudPoster = buildCloudinaryPosterAtSecond(draft.video_url, cleanSec);
+      if (cloudPoster) {
+        setDraft((prev) => ({
+          ...prev,
+          cover_image: cloudPoster.posterUrl,
+          cover_image_sm: cloudPoster.posterSmUrl,
+        }));
+        onNotify(`Portada actualizada al segundo ${formatTimecode(cleanSec)}.`);
+        return;
+      }
+    }
+
+    // Fallback for non-Cloudinary direct MP4: capture paused frame via canvas
+    const videoEl = previewVideoRef.current;
+    if (!videoEl || videoEl.videoWidth === 0) {
+      setErrorMsg("Espera a que cargue el video para capturar el fotograma.");
+      return;
+    }
+
+    setCapturingFrame(true);
+    setErrorMsg("");
+    try {
+      const canvas = document.createElement("canvas");
+      const targetW = Math.min(1080, videoEl.videoWidth);
+      const scale = targetW / videoEl.videoWidth;
+      canvas.width = targetW;
+      canvas.height = Math.round(videoEl.videoHeight * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("No se pudo inicializar el lienzo.");
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/webp", 0.88)
+      );
+      if (!blob) throw new Error("No se pudo extraer la imagen del video (CORS).");
+      const file = new File([blob], `cover-${Math.round(cleanSec)}s.webp`, { type: "image/webp" });
+      await handleCoverFileSelect(file);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "No se pudo capturar este fotograma. Sube una imagen de portada manualmente."
+      );
+    } finally {
+      setCapturingFrame(false);
+    }
+  };
 
   const cloudinaryReady = Boolean(
     settings.cloudinary_cloud?.trim() && settings.cloudinary_preset?.trim()
@@ -210,7 +305,8 @@ export function ProjectEditorSheet({
       };
       setDraft(updatedDraft);
 
-      // Auto-persist immediately when editing an existing project so the video is never lost if the drawer closes
+      // Auto-persist in background when editing an existing project so the video is never lost,
+      // while keeping the drawer open so Joel can pick the cover frame & paste the published link.
       if (!isNew && updatedDraft.id && updatedDraft.title_es?.trim()) {
         const saveRes = await fetch("/api/admin/projects", {
           method: "POST",
@@ -224,10 +320,9 @@ export function ProjectEditorSheet({
         };
         if (saveRes.ok && saveJson.project) {
           setDetectedHint(
-            `¡Video subido y guardado en vivo (${result.aspect === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"})!`
+            `¡Video guardado (${result.aspect === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"})! Elige abajo el fotograma de portada o pega dónde está publicado y pulsa «Guardar cambios».`
           );
-          onNotify("Video subido a Cloudinary y guardado automáticamente.");
-          onSaved(saveJson.project);
+          onNotify("Video subido y guardado. Puedes elegir su fotograma de portada abajo.");
           return;
         }
         setErrorMsg(saveJson.error || "El video subió a Cloudinary, pero falló el guardado. Pulsa Guardar cambios.");
@@ -553,6 +648,182 @@ export function ProjectEditorSheet({
                 </div>
               </div>
 
+              {/* LIVE VIDEO VISUALIZER + REEL COVER FRAME PICKER */}
+              {parsedVideo && (
+                <div className="cb-well space-y-3 rounded-2xl border border-[var(--cb-line)] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                      <Film className="h-3.5 w-3.5 text-[var(--cb-primary)]" aria-hidden="true" />
+                      Visualizador del video{" "}
+                      {parsedVideo.kind === "direct" ? "y selector de portada" : ""}
+                    </span>
+                    {parsedVideo.kind === "direct" && videoDuration > 0 && (
+                      <span className="cb-faint font-mono text-[11px] tabular-nums">
+                        {formatTimecode(videoCurrentTime)} / {formatTimecode(videoDuration)}
+                      </span>
+                    )}
+                  </div>
+
+                  {parsedVideo.kind === "direct" ? (
+                    <>
+                      <div
+                        className={
+                          draft.video_aspect === "9:16"
+                            ? "mx-auto aspect-[9/16] max-h-[340px] w-auto overflow-hidden rounded-xl bg-black"
+                            : "aspect-video w-full overflow-hidden rounded-xl bg-black"
+                        }
+                      >
+                        <video
+                          ref={previewVideoRef}
+                          src={parsedVideo.src}
+                          poster={draft.cover_image}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          crossOrigin="anonymous"
+                          onLoadedMetadata={(e) => {
+                            const dur = e.currentTarget.duration;
+                            if (Number.isFinite(dur) && dur > 0) setVideoDuration(dur);
+                          }}
+                          onTimeUpdate={(e) => setVideoCurrentTime(e.currentTarget.currentTime)}
+                          className="h-full w-full bg-black object-contain"
+                        />
+                      </div>
+
+                      {/* Timeline Scrubber + Capture Exact Frame Button */}
+                      <div className="space-y-2.5">
+                        {videoDuration > 0 && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="cb-muted font-semibold">
+                                Desliza para elegir el fotograma exacto de portada
+                              </span>
+                              <span className="font-mono font-bold text-[var(--cb-primary-ink)]">
+                                {formatTimecode(videoCurrentTime)}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={Math.max(0.1, videoDuration)}
+                              step={0.1}
+                              value={Math.min(videoCurrentTime, videoDuration)}
+                              onChange={(e) => {
+                                const t = Number(e.target.value);
+                                setVideoCurrentTime(t);
+                                if (previewVideoRef.current) {
+                                  previewVideoRef.current.pause();
+                                  previewVideoRef.current.currentTime = t;
+                                }
+                              }}
+                              aria-label="Seleccionar segundo de portada"
+                              className="w-full cursor-pointer accent-johelo-orange"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={capturingFrame}
+                            onClick={() => void applyFrameAtSecond(videoCurrentTime)}
+                            className="cb-btn cb-btn-accent cb-btn-sm"
+                          >
+                            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                            {capturingFrame
+                              ? "Capturando fotograma…"
+                              : `Usar fotograma (${formatTimecode(videoCurrentTime)}) como portada`}
+                          </button>
+                          <span className="cb-faint text-[11px]">
+                            {isCloudinaryVideo
+                              ? "Instantáneo · 0 KB extra"
+                              : "Captura directa del fotograma"}
+                          </span>
+                        </div>
+
+                        {/* 5-Thumbnail Quick Reel Cover Strip (Cloudinary videos) */}
+                        {keyframeChoices.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            <span className="cb-faint block text-[11px] font-semibold">
+                              O elige con 1 toque una portada sugerida del reel:
+                            </span>
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {keyframeChoices.map((kf) => {
+                                const isPicked = draft.cover_image === kf.posterUrl;
+                                return (
+                                  <button
+                                    key={kf.sec}
+                                    type="button"
+                                    onClick={() => {
+                                      setVideoCurrentTime(kf.sec);
+                                      if (previewVideoRef.current) {
+                                        previewVideoRef.current.pause();
+                                        previewVideoRef.current.currentTime = kf.sec;
+                                      }
+                                      void applyFrameAtSecond(kf.sec);
+                                    }}
+                                    className={`group relative overflow-hidden rounded-lg border-2 p-0 cursor-pointer transition-all ${
+                                      draft.video_aspect === "9:16" ? "aspect-[9/16]" : "aspect-video"
+                                    } ${
+                                      isPicked
+                                        ? "border-johelo-orange shadow-sm"
+                                        : "border-transparent opacity-80 hover:opacity-100"
+                                    }`}
+                                  >
+                                    <img
+                                      src={kf.thumbUrl}
+                                      alt={`Portada ${formatTimecode(kf.sec)}`}
+                                      loading="lazy"
+                                      className="h-full w-full object-cover"
+                                    />
+                                    <span className="absolute right-0.5 bottom-0.5 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] font-bold text-white">
+                                      {formatTimecode(kf.sec)}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      {showEmbedPlayer ? (
+                        <div
+                          className={
+                            draft.video_aspect === "9:16"
+                              ? "mx-auto aspect-[9/16] max-h-[320px] w-auto overflow-hidden rounded-xl bg-black"
+                              : "aspect-video w-full overflow-hidden rounded-xl bg-black"
+                          }
+                        >
+                          <iframe
+                            src={parsedVideo.embedUrl}
+                            title={draft.title_es || "Vista previa de video"}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            className="h-full w-full border-0"
+                          />
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShowEmbedPlayer(true)}
+                          className="cb-btn cb-btn-sm"
+                        >
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          Previsualizar reproductor embebido
+                        </button>
+                      )}
+                      <p className="cb-faint m-0 text-[11px]">
+                        Para videos embebidos externos (Drive/YouTube), puedes cambiar la portada
+                        con «Subir imagen» arriba.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2 pt-1">
                 {(
                   [
@@ -680,6 +951,27 @@ export function ProjectEditorSheet({
                     className="cb-input"
                   />
                 </label>
+
+                <label className="grid gap-1 sm:col-span-2">
+                  <span className="cb-muted flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                    <span>
+                      Enlace donde está publicado (Instagram, TikTok, YouTube, Behance o Web)
+                    </span>
+                    {draft.live_url?.trim() && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--cb-primary-ink)]">
+                        Botón: {getPublishedLinkLabel(draft.live_url, draft.category || "video", "es")}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    )}
+                  </span>
+                  <input
+                    type="url"
+                    value={draft.live_url || ""}
+                    onChange={(e) => setDraft({ ...draft, live_url: e.target.value })}
+                    placeholder="https://www.instagram.com/reel/... · https://tiktok.com/... · https://..."
+                    className="cb-input"
+                  />
+                </label>
               </div>
 
               <div className="cb-well rounded-2xl border border-[var(--cb-line)]">
@@ -688,7 +980,7 @@ export function ProjectEditorSheet({
                   onClick={() => setShowAdvanced((v) => !v)}
                   className="flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-3.5 text-xs font-semibold text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
                 >
-                  <span className="truncate">Detalles opcionales (historia, web o inglés)</span>
+                  <span className="truncate">Detalles opcionales (historia, portada manual o inglés)</span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
                     aria-hidden="true"
@@ -701,13 +993,7 @@ export function ProjectEditorSheet({
                       value={draft.title_en || ""}
                       onChange={(e) => setDraft({ ...draft, title_en: e.target.value })}
                       placeholder="Título en inglés (opcional)"
-                      className="cb-input h-9 text-xs"
-                    />
-                    <input
-                      value={draft.live_url || ""}
-                      onChange={(e) => setDraft({ ...draft, live_url: e.target.value })}
-                      placeholder="Enlace web en vivo (si es sitio web)"
-                      className="cb-input h-9 text-xs"
+                      className="cb-input h-9 text-xs sm:col-span-2"
                     />
                     <input
                       value={draft.cover_image || ""}
