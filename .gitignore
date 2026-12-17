@@ -10,13 +10,15 @@ dist/
 .env
 .env.*
 
-# Heavy raw client media drop folders (optimized copies go to public/media or Cloudflare R2)
+# Heavy raw client media drop folders (optimized copies go to public/media or Cloudinary)
 mis-proyectos/imagenes/*
 !mis-proyectos/imagenes/.gitkeep
 mis-proyectos/videos/*
 !mis-proyectos/videos/.gitkeep
 mis-proyectos/videos-listos/*
 !mis-proyectos/videos-listos/.gitkeep
+mis-proyectos/llano-jorge/
+mis-proyectos/supercool-b2b/
 
 # OS / IDE
 .DS_Store
