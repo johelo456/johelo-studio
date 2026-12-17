@@ -79,6 +79,18 @@ function parseJsonArray<T>(raw: string, fallback: T[]): T[] {
   }
 }
 
+interface ProjectRow extends Omit<ProjectItem, "gallery_images"> {
+  gallery_images_json?: string;
+}
+
+function rowToProject(row: ProjectRow): ProjectItem {
+  const { gallery_images_json, ...rest } = row;
+  return {
+    ...rest,
+    gallery_images: gallery_images_json ? parseJsonArray<string>(gallery_images_json, []) : [],
+  };
+}
+
 function rowToPlan(row: PlanRow): PlanItem {
   return {
     ...row,
@@ -279,6 +291,7 @@ async function ensureSchema(db: D1Database): Promise<void> {
     "ALTER TABLE projects ADD COLUMN show_in_carousel INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN show_in_marquee INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN video_aspect TEXT NOT NULL DEFAULT '16:9'",
+    "ALTER TABLE projects ADD COLUMN gallery_images_json TEXT NOT NULL DEFAULT '[]'",
   ];
   for (const sql of alterColumns) {
     try {
@@ -445,7 +458,7 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
             ? "SELECT * FROM projects ORDER BY sort_order ASC, created_at DESC"
             : "SELECT * FROM projects WHERE published = 1 ORDER BY sort_order ASC, created_at DESC"
         )
-        .all<ProjectItem>(),
+        .all<ProjectRow>(),
       db.prepare("SELECT * FROM services ORDER BY sort_order ASC").all<ServiceItem>(),
       db
         .prepare(
@@ -494,7 +507,7 @@ export async function getPortfolioData(includeUnpublished = false): Promise<Port
       settings: mergedSettings,
       projects:
         projectsRes.results && projectsRes.results.length > 0
-          ? projectsRes.results
+          ? projectsRes.results.map(rowToProject)
           : DEFAULT_PROJECTS,
       services:
         servicesRes.results && servicesRes.results.length > 0
@@ -615,6 +628,10 @@ export async function upsertProject(input: Partial<ProjectItem>): Promise<Projec
   const cover = input.cover_image?.trim() || "/media/projects/web-showcase-1.webp";
   const coverSm = input.cover_image_sm?.trim() || cover;
 
+  const galleryImages = Array.isArray(input.gallery_images)
+    ? input.gallery_images.map((u) => String(u || "").trim()).filter(Boolean).slice(0, 16)
+    : [];
+
   const item: ProjectItem = {
     id,
     slug: rawSlug,
@@ -632,6 +649,7 @@ export async function upsertProject(input: Partial<ProjectItem>): Promise<Projec
     year: (input.year || String(new Date().getFullYear())).trim(),
     cover_image: cover,
     cover_image_sm: coverSm,
+    gallery_images: galleryImages,
     video_url: (input.video_url || "").trim(),
     live_url: (input.live_url || "").trim(),
     problem_es: (input.problem_es || "").trim(),
@@ -648,9 +666,9 @@ export async function upsertProject(input: Partial<ProjectItem>): Promise<Projec
         id, slug, category, featured, published, sort_order,
         show_in_hero, show_in_carousel, show_in_marquee, video_aspect,
         title_es, title_en, client_name, year,
-        cover_image, cover_image_sm, video_url, live_url,
+        cover_image, cover_image_sm, gallery_images_json, video_url, live_url,
         problem_es, problem_en, solution_es, solution_en, result_es, result_en
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         slug = excluded.slug,
         category = excluded.category,
@@ -667,6 +685,10 @@ export async function upsertProject(input: Partial<ProjectItem>): Promise<Projec
         year = excluded.year,
         cover_image = excluded.cover_image,
         cover_image_sm = excluded.cover_image_sm,
+        gallery_images_json = CASE
+          WHEN excluded.gallery_images_json != '[]' THEN excluded.gallery_images_json
+          ELSE projects.gallery_images_json
+        END,
         video_url = excluded.video_url,
         live_url = excluded.live_url,
         problem_es = excluded.problem_es,
@@ -680,7 +702,7 @@ export async function upsertProject(input: Partial<ProjectItem>): Promise<Projec
       item.id, item.slug, item.category, item.featured, item.published, item.sort_order,
       item.show_in_hero, item.show_in_carousel, item.show_in_marquee, item.video_aspect,
       item.title_es, item.title_en, item.client_name, item.year,
-      item.cover_image, item.cover_image_sm, item.video_url, item.live_url,
+      item.cover_image, item.cover_image_sm, JSON.stringify(galleryImages), item.video_url, item.live_url,
       item.problem_es, item.problem_en, item.solution_es, item.solution_en, item.result_es, item.result_en
     )
     .run();

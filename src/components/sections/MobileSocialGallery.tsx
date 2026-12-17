@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Film,
   Globe,
+  Images,
   Info,
   LayoutGrid,
   Palette,
@@ -204,16 +205,21 @@ export function MobileSocialGallery({
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-johelo-ink/92 via-johelo-ink/18 to-johelo-ink/25"
                 />
 
-                {/* Top pill + video play dot */}
+                {/* Top pill + multi-image count or video play dot */}
                 <div className="pointer-events-none absolute top-2 right-2 left-2 flex items-center justify-between gap-1">
                   <span className="font-mono-tech rounded bg-johelo-ink/82 px-1.5 py-0.5 text-[9.5px] font-bold text-johelo-paper backdrop-blur-sm">
                     {catShort}
                   </span>
-                  {parsed && (
+                  {parsed ? (
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-johelo-orange text-johelo-ink shadow-md">
                       <Play className="ml-0.5 h-3 w-3 fill-current" />
                     </span>
-                  )}
+                  ) : proj.gallery_images && proj.gallery_images.length > 1 ? (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-johelo-ink/82 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-johelo-paper backdrop-blur-sm">
+                      <Images className="h-2.5 w-2.5 text-johelo-orange" />
+                      {proj.gallery_images.length}
+                    </span>
+                  ) : null}
                 </div>
 
                 {/* Bottom minimal title & client */}

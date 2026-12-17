@@ -61,6 +61,7 @@ export interface ProjectItem {
   year: string;
   cover_image: string;
   cover_image_sm: string;
+  gallery_images?: string[];
   video_url: string;
   live_url: string;
   problem_es: string;
