@@ -120,8 +120,9 @@ button:not(:disabled):active {
 .bezier-frame {
   position: relative;
   display: inline-block;
+  max-width: 100%;
   border: 1.5px solid var(--primary);
-  padding: 0.08em 0.24em 0.12em;
+  padding: 0.08em 0.22em 0.12em;
 }
 
 .bezier-handle {

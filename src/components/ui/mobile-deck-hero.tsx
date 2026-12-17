@@ -230,7 +230,7 @@ export function MobileDeckHero({
           </div>
 
           <h1
-            className="font-display m-0 mx-auto max-w-[16ch] text-[clamp(1.52rem,6.6vw,2.1rem)] leading-[1.06] font-black tracking-[-0.035em] text-johelo-paper uppercase"
+            className="font-display m-0 mx-auto max-w-full px-1 text-[clamp(1.18rem,5.1vw,1.62rem)] leading-[1.1] font-black tracking-[-0.03em] text-johelo-paper uppercase"
             style={{ overflowWrap: "break-word" }}
           >
             <span className="block">{headlineTop}</span>

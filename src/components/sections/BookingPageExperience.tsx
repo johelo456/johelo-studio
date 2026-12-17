@@ -69,7 +69,7 @@ export function BookingPageExperience({
                 </p>
               )}
               <h1
-                className="font-display m-0 min-w-0 text-[clamp(1.65rem,7.2vw,2.4rem)] leading-[1.05] font-black tracking-[-0.03em] text-johelo-paper uppercase"
+                className="font-display m-0 min-w-0 text-[clamp(1.28rem,5.4vw,1.95rem)] leading-[1.08] font-black tracking-[-0.03em] text-johelo-paper uppercase"
                 style={{ overflowWrap: "break-word" }}
               >
                 <span className="block">{isEs ? "ELIGE TU DÍA." : "PICK YOUR DAY."}</span>

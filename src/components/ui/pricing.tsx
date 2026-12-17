@@ -126,26 +126,32 @@ export function PricingSection({
               type="button"
               onClick={() => handleBillingChange("one_time")}
               className={cn(
-                "relative z-10 min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-bold transition-colors sm:px-5 sm:text-sm",
+                "relative z-10 min-h-[38px] cursor-pointer rounded-full px-3 text-[11.5px] font-bold whitespace-nowrap transition-colors sm:px-5 sm:text-sm",
                 billing === "one_time"
                   ? "text-johelo-ink"
                   : "text-johelo-paper/65 hover:text-johelo-paper"
               )}
             >
-              {lang === "es" ? "Pago único (Web y Marca)" : "One-time (Web & Brand)"}
+              <span className="sm:hidden">{lang === "es" ? "Pago único" : "One-time"}</span>
+              <span className="hidden sm:inline">
+                {lang === "es" ? "Pago único (Web y Marca)" : "One-time (Web & Brand)"}
+              </span>
             </button>
             <button
               ref={monthlyRef}
               type="button"
               onClick={() => handleBillingChange("monthly")}
               className={cn(
-                "relative z-10 min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-bold transition-colors sm:px-5 sm:text-sm",
+                "relative z-10 min-h-[38px] cursor-pointer rounded-full px-3 text-[11.5px] font-bold whitespace-nowrap transition-colors sm:px-5 sm:text-sm",
                 billing === "monthly"
                   ? "text-johelo-ink"
                   : "text-johelo-paper/65 hover:text-johelo-paper"
               )}
             >
-              {lang === "es" ? "Mensual (Videos)" : "Monthly (Videos)"}
+              <span className="sm:hidden">{lang === "es" ? "Mensual" : "Monthly"}</span>
+              <span className="hidden sm:inline">
+                {lang === "es" ? "Mensual (Videos)" : "Monthly (Videos)"}
+              </span>
             </button>
           </div>
 

@@ -51,15 +51,15 @@ export function SiteHeader({
           : "border-johelo-paper/10 bg-johelo-ink/90 text-johelo-paper"
       } backdrop-blur-md`}
     >
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 md:px-10">
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5 md:px-10">
         <a
           href="/"
-          className={`inline-flex min-h-[42px] items-center gap-2.5 no-underline transition-opacity hover:opacity-85 ${
+          className={`inline-flex min-h-[40px] min-w-0 items-center gap-2 no-underline transition-opacity hover:opacity-85 sm:min-h-[42px] sm:gap-2.5 ${
             isLight ? "text-johelo-ink" : "text-johelo-paper"
           }`}
         >
-          <JoheloLogo className="h-7 w-auto text-johelo-orange sm:h-8" />
-          <span className="font-display text-[14px] font-extrabold tracking-[-0.02em]">
+          <JoheloLogo className="h-6 w-auto shrink-0 text-johelo-orange sm:h-8" />
+          <span className="font-display truncate text-[12.5px] font-extrabold tracking-[-0.02em] sm:text-[14px]">
             {brand}
           </span>
         </a>

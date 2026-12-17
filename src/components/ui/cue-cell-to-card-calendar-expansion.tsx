@@ -193,14 +193,14 @@ export function JoheloBookingCalendar({
           if (!cells.length) return;
           gsap.fromTo(
             cells,
-            { opacity: 0, y: 10, scale: 0.94 },
+            { opacity: 0.35, y: 6, scale: 0.96 },
             {
               opacity: 1,
               y: 0,
               scale: 1,
-              duration: 0.42,
+              duration: 0.34,
               ease: "power3.out",
-              stagger: { each: 0.012, from: "start", grid: "auto" },
+              stagger: { each: 0.008, from: "start", grid: "auto" },
               clearProps: "transform,opacity",
             }
           );
