@@ -458,261 +458,264 @@ export function JoheloEventManager({
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* TOP BAR (EventManager Header adapted to Corbel Glass) */}
-      <div className="cb-pane flex flex-col gap-3.5 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="m-0 text-xl font-bold tracking-[-0.02em] capitalize sm:text-2xl">
-              {headerTitle}
-            </h2>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => navigateDate("prev")}
-                aria-label="Anterior"
-                className="cb-btn cb-btn-sm h-8 w-8 p-0"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentDate(new Date())}
-                className="cb-btn cb-btn-sm h-8 px-3 text-xs"
-              >
-                Hoy
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateDate("next")}
-                aria-label="Siguiente"
-                className="cb-btn cb-btn-sm h-8 w-8 p-0"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 4-View Switcher (Mes | Semana | Día | Lista) */}
-            <div className="cb-well flex items-center gap-1 rounded-full border border-[var(--cb-line)] p-1">
-              {(
-                [
-                  { id: "month", label: "Mes", icon: Calendar },
-                  { id: "week", label: "Semana", icon: Grid3x3 },
-                  { id: "day", label: "Día", icon: Clock },
-                  { id: "list", label: "Lista", icon: List },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                const active = view === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={`Vista ${item.label}`}
-                    title={`Vista ${item.label}`}
-                    onClick={() => setView(item.id)}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3 text-xs font-semibold transition-all ${
-                      active
-                        ? "bg-[var(--cb-pill)] text-[var(--cb-on-pill)] shadow-sm"
-                        : "bg-transparent text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
+    <div className="rounded-xl border border-[var(--cb-line)] bg-[var(--cb-glass)] backdrop-blur-md">
+      {/* INTEGRATED TOP HEADER BAR */}
+      <div className="flex flex-col gap-3 border-b border-[var(--cb-line)] px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="m-0 text-lg font-bold tracking-[-0.02em] capitalize sm:text-xl">
+            {headerTitle}
+          </h2>
+          {/* Joined navigation control: < | Hoy | > */}
+          <div className="inline-flex items-center divide-x divide-[var(--cb-line)] overflow-hidden rounded-lg border border-[var(--cb-line)] bg-[var(--cb-glass-2)]">
             <button
               type="button"
-              onClick={() => openDayAvailabilityModal(currentDate)}
-              className="cb-btn cb-btn-sm"
-              title="Editar disponibilidad pública de un día"
+              onClick={() => navigateDate("prev")}
+              aria-label="Anterior"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border-0 bg-transparent text-[var(--cb-text)] transition-colors hover:bg-[var(--cb-well)]"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">Disponibilidad</span>
+              <ChevronLeft className="h-4 w-4" />
             </button>
-
-            <a
-              href="https://calendar.google.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="cb-btn cb-btn-ghost cb-btn-sm no-underline"
-              title="Abrir tu Google Calendar personal"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden xl:inline">Google Calendar</span>
-            </a>
-
             <button
               type="button"
-              onClick={() => openCreateEventModal(currentDate, 10)}
-              className="cb-btn cb-btn-accent cb-btn-sm"
+              onClick={() => setCurrentDate(new Date())}
+              className="inline-flex h-8 cursor-pointer items-center justify-center border-0 bg-transparent px-3 text-xs font-semibold text-[var(--cb-text)] transition-colors hover:bg-[var(--cb-well)]"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Nuevo evento</span>
+              Hoy
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateDate("next")}
+              aria-label="Siguiente"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border-0 bg-transparent text-[var(--cb-text)] transition-colors hover:bg-[var(--cb-well)]"
+            >
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* SEARCH + FILTER BAR */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 4-View Switcher (Mes | Semana | Día | Lista) */}
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--cb-line)] bg-[var(--cb-well)] p-0.5">
+            {(
+              [
+                { id: "month", label: "Mes", icon: Calendar },
+                { id: "week", label: "Semana", icon: Grid3x3 },
+                { id: "day", label: "Día", icon: Clock },
+                { id: "list", label: "Lista", icon: List },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`Vista ${item.label}`}
+                  title={`Vista ${item.label}`}
+                  onClick={() => setView(item.id)}
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border-0 px-2.5 text-xs font-semibold transition-all ${
+                    active
+                      ? "bg-[var(--cb-pill)] text-[var(--cb-on-pill)] shadow-sm"
+                      : "bg-transparent text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openDayAvailabilityModal(currentDate)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--cb-line)] bg-[var(--cb-glass-2)] px-2.5 text-xs font-semibold text-[var(--cb-text)] transition-colors hover:bg-[var(--cb-glass-3)]"
+            title="Editar disponibilidad pública de un día"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Disponibilidad</span>
+          </button>
+
+          <a
+            href="https://calendar.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)] no-underline transition-colors hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]"
+            title="Abrir tu Google Calendar personal"
+            aria-label="Abrir Google Calendar"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+
+          <button
+            type="button"
+            onClick={() => openCreateEventModal(currentDate, 10)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-[var(--cb-primary)] px-3 text-xs font-bold text-[var(--cb-on-primary)] transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Nuevo evento</span>
+          </button>
+        </div>
+      </div>
+
+      {/* INTEGRATED SEARCH + FILTER + LEGEND STRIP */}
+      <div className="flex flex-col gap-2.5 border-b border-[var(--cb-line)] px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 items-center gap-2">
+          <div className="relative flex-1 lg:max-w-md">
             <Search
-              className="cb-faint pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+              className="cb-faint pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar citas, clientes, entregas o recordatorios…"
-              className="cb-input h-9 pr-8 pl-10 text-xs"
+              placeholder="Buscar citas, clientes, entregas…"
+              className="h-8 w-full rounded-lg border border-[var(--cb-line)] bg-[var(--cb-well)] pr-8 pl-9 text-xs text-[var(--cb-text)] placeholder:text-[var(--cb-faint)] focus:border-[var(--cb-text)] focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Limpiar búsqueda"
                 onClick={() => setSearchQuery("")}
-                className="cb-faint absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1 hover:text-[var(--cb-text)]"
+                className="cb-faint absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1 hover:text-[var(--cb-text)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              showFilters || hasActiveFilters
+                ? "border-[var(--cb-pill)] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"
+                : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)] hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]"
+            }`}
+          >
+            <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Filtros</span>
+            {selectedColors.length + selectedCategories.length + selectedTags.length > 0 && (
+              <span className="rounded bg-johelo-orange px-1.5 font-mono text-[10px] font-black text-johelo-ink">
+                {selectedColors.length + selectedCategories.length + selectedTags.length}
+              </span>
+            )}
+          </button>
+
+          {hasActiveFilters && (
             <button
               type="button"
-              onClick={() => setShowFilters((v) => !v)}
-              className={`cb-btn cb-btn-sm ${showFilters || hasActiveFilters ? "cb-btn-ink" : ""}`}
+              onClick={clearFilters}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-xs font-semibold text-[var(--cb-muted)] hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]"
             >
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Filtros</span>
-              {selectedColors.length + selectedCategories.length + selectedTags.length > 0 && (
-                <span className="rounded-full bg-johelo-orange px-1.5 font-mono text-[10px] font-black text-johelo-ink">
-                  {selectedColors.length + selectedCategories.length + selectedTags.length}
-                </span>
-              )}
+              <X className="h-3.5 w-3.5" /> Limpiar
             </button>
-
-            {hasActiveFilters && (
-              <button type="button" onClick={clearFilters} className="cb-btn cb-btn-ghost cb-btn-sm">
-                <X className="h-3.5 w-3.5" /> Limpiar
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Collapsible Filter Drawer */}
-        {showFilters && (
-          <div className="cb-well grid grid-cols-1 gap-3 rounded-2xl border border-[var(--cb-line)] p-3.5 md:grid-cols-3">
-            <div className="space-y-1.5">
-              <span className="cb-faint block text-[11px] font-bold uppercase">Color</span>
-              <div className="flex flex-wrap gap-1.5">
-                {EVENT_COLORS.map((c) => {
-                  const active = selectedColors.includes(c.value);
-                  return (
-                    <button
-                      key={c.value}
-                      type="button"
-                      onClick={() =>
-                        setSelectedColors((prev) =>
-                          active ? prev.filter((x) => x !== c.value) : [...prev, c.value]
-                        )
-                      }
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                        active
-                          ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
-                          : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)]"
-                      }`}
-                    >
-                      <span className={`h-2.5 w-2.5 rounded-full ${c.dot}`} />
-                      {c.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="cb-faint block text-[11px] font-bold uppercase">Categoría</span>
-              <div className="flex flex-wrap gap-1.5">
-                {STUDIO_CATEGORIES.map((cat) => {
-                  const active = selectedCategories.includes(cat);
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() =>
-                        setSelectedCategories((prev) =>
-                          active ? prev.filter((x) => x !== cat) : [...prev, cat]
-                        )
-                      }
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                        active
-                          ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
-                          : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)]"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="cb-faint block text-[11px] font-bold uppercase">Etiqueta</span>
-              <div className="flex flex-wrap gap-1.5">
-                {AVAILABLE_TAGS.map((tag) => {
-                  const active = selectedTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() =>
-                        setSelectedTags((prev) =>
-                          active ? prev.filter((x) => x !== tag) : [...prev, tag]
-                        )
-                      }
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                        active
-                          ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
-                          : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)]"
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Availability Legend */}
-        <div className="cb-muted flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cb-line)] pt-2.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-3.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-johelo-green" /> Disponible en web
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-johelo-gold" /> Pocos cupos
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--cb-line-2)]" /> Cerrado
-            </span>
-          </div>
-          <span className="cb-faint">
-            Toca un día para cambiar disponibilidad · Arrastra un evento para reprogramar
+        {/* Inline Legend */}
+        <div className="cb-muted flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-johelo-green" /> Disponible
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-johelo-gold" /> Pocos cupos
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--cb-line-2)]" /> Cerrado
+          </span>
+          <span className="cb-faint hidden xl:inline">· Arrastra eventos para mover</span>
         </div>
       </div>
 
-      {/* ACTIVE CALENDAR VIEW */}
+      {/* Collapsible Filter Drawer (Flush inside the same frame) */}
+      {showFilters && (
+        <div className="grid grid-cols-1 gap-3 border-b border-[var(--cb-line)] bg-[var(--cb-well)]/50 px-4 py-3 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <span className="cb-faint block text-[10px] font-bold uppercase tracking-wider">Color</span>
+            <div className="flex flex-wrap gap-1.5">
+              {EVENT_COLORS.map((c) => {
+                const active = selectedColors.includes(c.value);
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() =>
+                      setSelectedColors((prev) =>
+                        active ? prev.filter((x) => x !== c.value) : [...prev, c.value]
+                      )
+                    }
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-all ${
+                      active
+                        ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
+                        : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${c.dot}`} />
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="cb-faint block text-[10px] font-bold uppercase tracking-wider">Categoría</span>
+            <div className="flex flex-wrap gap-1.5">
+              {STUDIO_CATEGORIES.map((cat) => {
+                const active = selectedCategories.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategories((prev) =>
+                        active ? prev.filter((x) => x !== cat) : [...prev, cat]
+                      )
+                    }
+                    className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition-all ${
+                      active
+                        ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
+                        : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="cb-faint block text-[10px] font-bold uppercase tracking-wider">Etiqueta</span>
+            <div className="flex flex-wrap gap-1.5">
+              {AVAILABLE_TAGS.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTags((prev) =>
+                        active ? prev.filter((x) => x !== tag) : [...prev, tag]
+                      )
+                    }
+                    className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition-all ${
+                      active
+                        ? "border-johelo-orange bg-[var(--cb-primary-soft)] text-[var(--cb-text)]"
+                        : "border-[var(--cb-line)] bg-transparent text-[var(--cb-muted)] hover:text-[var(--cb-text)]"
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE CALENDAR VIEW (Flush inside the same unified container) */}
       {view === "month" && (
         <MonthView
           currentDate={currentDate}
@@ -765,7 +768,7 @@ export function JoheloEventManager({
             aria-modal="true"
             aria-label={isCreating ? "Nuevo evento" : "Detalles del evento"}
             onClick={(e) => e.stopPropagation()}
-            className="cb-float cb-scroll max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[26px] p-6"
+            className="cb-float cb-scroll max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl p-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1019,7 +1022,7 @@ export function JoheloEventManager({
             aria-modal="true"
             aria-label="Disponibilidad pública del día"
             onClick={(e) => e.stopPropagation()}
-            className="cb-float w-full max-w-md rounded-[26px] p-6"
+            className="cb-float w-full max-w-md rounded-2xl p-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1275,8 +1278,8 @@ function MonthView({
   const todayIso = toIsoDate(new Date());
 
   return (
-    <div className="cb-pane overflow-visible">
-      <div className="grid grid-cols-7 border-b border-[var(--cb-line)]">
+    <div className="overflow-visible">
+      <div className="grid grid-cols-7 border-b border-[var(--cb-line)] bg-[var(--cb-well)]/35">
         {WEEKDAYS_FULL.map((wd) => (
           <div
             key={wd}
@@ -1403,7 +1406,7 @@ function WeekView({
   const todayIso = toIsoDate(new Date());
 
   return (
-    <div className="cb-pane overflow-x-auto">
+    <div className="overflow-x-auto">
       <div className="min-w-[680px]">
         <div className="grid grid-cols-[64px_repeat(7,1fr)] border-b border-[var(--cb-line)]">
           <div className="cb-faint border-r border-[var(--cb-line)] p-2 text-center font-mono text-[11px] font-bold">
@@ -1494,7 +1497,7 @@ function DayView({
   const hours = Array.from({ length: 15 }, (_, i) => i + 7); // 07:00 .. 21:00
 
   return (
-    <div className="cb-pane overflow-hidden">
+    <div>
       {hours.map((hour) => {
         const hourEvents = events.filter(
           (ev) => toIsoDate(ev.startTime) === iso && ev.startTime.getHours() === hour
@@ -1557,7 +1560,7 @@ function ListView({
   }, [events]);
 
   return (
-    <div className="cb-pane space-y-5 p-4 sm:p-6">
+    <div className="space-y-5 p-4 sm:p-5">
       {grouped.length === 0 ? (
         <div className="cb-muted py-12 text-center text-sm">
           No hay citas ni eventos que coincidan con este filtro. Pulsa <strong>Nuevo evento</strong>{" "}
