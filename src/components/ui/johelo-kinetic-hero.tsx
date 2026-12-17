@@ -127,41 +127,13 @@ export function SiteHeader({
 
           <a
             href="/agendar"
-            className="hidden min-h-[42px] items-center gap-2 rounded-full bg-johelo-orange px-4 text-[12.5px] font-bold whitespace-nowrap text-johelo-ink no-underline transition-opacity hover:opacity-92 sm:inline-flex"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-johelo-orange px-3 text-[12px] font-bold whitespace-nowrap text-johelo-ink no-underline transition-opacity hover:opacity-92 sm:min-h-[42px] sm:gap-2 sm:px-4 sm:text-[12.5px]"
           >
             <span>{lang === "es" ? "Reunirnos" : "Let's meet"}</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
       </div>
-
-      {/* Compact mobile nav bar */}
-      <nav
-        aria-label={lang === "es" ? "Navegación móvil" : "Mobile navigation"}
-        className={`flex items-center justify-between gap-1 border-t px-3 py-1.5 text-xs font-semibold md:hidden ${
-          isLight
-            ? "border-johelo-ink/10 bg-johelo-paper text-johelo-ink"
-            : "border-johelo-paper/10 bg-johelo-ink text-johelo-paper/85"
-        }`}
-      >
-        {navItems.map((item) => {
-          const active =
-            (item.href === "/" && activePath === "/") ||
-            (item.href === "/planes" && activePath === "/planes") ||
-            (item.href === "/agendar" && activePath === "/agendar");
-          return (
-            <a
-              key={item.href}
-              href={item.href}
-              className={`flex-1 rounded-full py-1.5 text-center whitespace-nowrap no-underline transition-colors ${
-                active ? "bg-johelo-orange font-bold text-johelo-ink" : ""
-              }`}
-            >
-              {item.label}
-            </a>
-          );
-        })}
-      </nav>
     </header>
   );
 }

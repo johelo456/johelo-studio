@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, CalendarCheck, Lock, MessageSquareText } from "lucide-react";
 import { SiteHeader } from "@/components/ui/johelo-kinetic-hero";
+import { MobileBottomDock } from "@/components/ui/mobile-bottom-dock";
 import { AmbientBookingShader } from "@/components/ui/ambient-booking-shader";
 import { JoheloBookingCalendar } from "@/components/ui/cue-cell-to-card-calendar-expansion";
 import { JoheloLogo } from "@/components/ui/johelo-logo";
@@ -58,36 +59,63 @@ export function BookingPageExperience({
           theme="dark"
         />
 
-        <main className="mx-auto flex w-full max-w-[1380px] flex-1 items-center px-4 py-10 sm:px-6 md:px-10 md:py-16">
-          <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-            <div className="min-w-0">
+        <main className="mx-auto flex w-full max-w-[1380px] flex-1 items-center px-4 py-6 sm:px-6 sm:py-10 md:px-10 md:py-16">
+          <div className="grid w-full grid-cols-1 items-center gap-7 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+            {/* Mobile-first compact headline directly above calendar */}
+            <div className="min-w-0 lg:hidden">
               {preselectedPlan && (
-                <p className="mt-0 mb-3 text-[13px] font-semibold text-johelo-orange">
+                <p className="mt-0 mb-2 text-[12.5px] font-semibold text-johelo-orange">
                   {isEs ? `Selección: ${preselectedPlan}` : `Selected: ${preselectedPlan}`}
                 </p>
               )}
-
               <h1
-                className="font-display m-0 min-w-0 text-[clamp(2rem,5vw,3.75rem)] leading-[1.03] font-black tracking-[-0.03em] text-johelo-paper uppercase"
+                className="font-display m-0 min-w-0 text-[clamp(1.65rem,7.2vw,2.4rem)] leading-[1.05] font-black tracking-[-0.03em] text-johelo-paper uppercase"
                 style={{ overflowWrap: "break-word" }}
               >
                 <span className="block">{isEs ? "ELIGE TU DÍA." : "PICK YOUR DAY."}</span>
-                <span className="mt-3 block">
+                <span className="mt-2 block">
                   <TransformBox className="text-johelo-orange">
                     {isEs ? "REUNÁMONOS." : "LET'S MEET."}
                   </TransformBox>
                 </span>
               </h1>
-
-              <p className="mt-5 max-w-[46ch] text-[16px] leading-[1.6] text-johelo-paper/72">
+              <p className="mt-3 mb-0 text-[13.5px] leading-relaxed text-johelo-paper/68">
                 {isEs
-                  ? "Escoge una fecha disponible en el calendario para conversar sobre tu proyecto, aterrizar presupuesto y abrir tu sala privada."
-                  : "Pick an open date on the calendar to review your project, frame a realistic budget, and open your private room."}
+                  ? "Toca una fecha verde o amarilla abajo para apartar tu horario y abrir tu chat privado."
+                  : "Tap any green or amber date below to reserve your slot and open your private room."}
               </p>
+            </div>
 
-              {/* Editorial hairline process list — zero generic boxed SaaS tiles */}
-              <ol className="m-0 mt-9 divide-y divide-johelo-paper/12 border-y border-johelo-paper/12 list-none p-0 text-[14px]">
-                <li className="flex items-start gap-3.5 py-4">
+            <div className="order-3 min-w-0 lg:order-1">
+              <div className="hidden lg:block">
+                {preselectedPlan && (
+                  <p className="mt-0 mb-3 text-[13px] font-semibold text-johelo-orange">
+                    {isEs ? `Selección: ${preselectedPlan}` : `Selected: ${preselectedPlan}`}
+                  </p>
+                )}
+
+                <h1
+                  className="font-display m-0 min-w-0 text-[clamp(2rem,5vw,3.75rem)] leading-[1.03] font-black tracking-[-0.03em] text-johelo-paper uppercase"
+                  style={{ overflowWrap: "break-word" }}
+                >
+                  <span className="block">{isEs ? "ELIGE TU DÍA." : "PICK YOUR DAY."}</span>
+                  <span className="mt-3 block">
+                    <TransformBox className="text-johelo-orange">
+                      {isEs ? "REUNÁMONOS." : "LET'S MEET."}
+                    </TransformBox>
+                  </span>
+                </h1>
+
+                <p className="mt-5 max-w-[46ch] text-[16px] leading-[1.6] text-johelo-paper/72">
+                  {isEs
+                    ? "Escoge una fecha disponible en el calendario para conversar sobre tu proyecto, aterrizar presupuesto y abrir tu sala privada."
+                    : "Pick an open date on the calendar to review your project, frame a realistic budget, and open your private room."}
+                </p>
+              </div>
+
+              {/* Editorial hairline process list — below calendar on mobile, left column on desktop */}
+              <ol className="m-0 divide-y divide-johelo-paper/12 border-y border-johelo-paper/12 list-none p-0 text-[13.5px] sm:text-[14px] lg:mt-9">
+                <li className="flex items-start gap-3.5 py-3.5 sm:py-4">
                   <CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-johelo-green" aria-hidden="true" />
                   <span className="text-johelo-paper/82">
                     {isEs
@@ -95,7 +123,7 @@ export function BookingPageExperience({
                       : "Pick your date and slot, choosing video call or an in-person meeting."}
                   </span>
                 </li>
-                <li className="flex items-start gap-3.5 py-4">
+                <li className="flex items-start gap-3.5 py-3.5 sm:py-4">
                   <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-johelo-orange" aria-hidden="true" />
                   <span className="text-johelo-paper/82">
                     {isEs
@@ -103,7 +131,7 @@ export function BookingPageExperience({
                       : "Your private chat opens immediately: share reference links or videos that preview inline."}
                   </span>
                 </li>
-                <li className="flex items-start gap-3.5 py-4">
+                <li className="flex items-start gap-3.5 py-3.5 sm:py-4">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-johelo-gold" aria-hidden="true" />
                   <span className="text-johelo-paper/82">
                     {isEs
@@ -114,7 +142,7 @@ export function BookingPageExperience({
               </ol>
             </div>
 
-            <div className="min-w-0">
+            <div className="order-2 min-w-0 lg:order-2">
               <JoheloBookingCalendar
                 lang={lang}
                 settings={settings}
@@ -128,7 +156,7 @@ export function BookingPageExperience({
           </div>
         </main>
 
-        <footer className="border-t border-johelo-paper/12 bg-johelo-footer/80 px-4 py-7 text-johelo-paper/68 sm:px-6 md:px-10">
+        <footer className="border-t border-johelo-paper/12 bg-johelo-footer/80 px-4 pt-7 pb-24 text-johelo-paper/68 sm:px-6 md:px-10 md:pb-7">
           <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4">
             <a
               href="/"
@@ -155,6 +183,8 @@ export function BookingPageExperience({
           </div>
         </footer>
       </div>
+
+      <MobileBottomDock lang={lang} activePath="/agendar" />
     </div>
   );
 }

@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { ArrowUpRight, CheckCircle2, Send } from "lucide-react";
 import { SiteHeader } from "@/components/ui/johelo-kinetic-hero";
+import { MobileBottomDock } from "@/components/ui/mobile-bottom-dock";
 import { PricingSection } from "@/components/ui/pricing";
 import { TransformBox } from "@/components/ui/brutalist-motifs";
 import { JoheloLogo } from "@/components/ui/johelo-logo";
+import { CATEGORY_LABELS } from "@/lib/i18n";
 import type { Lang, PortfolioPayload } from "@/lib/types";
 
 interface SinglePieceOffer {
@@ -186,7 +188,7 @@ export function PlansPageExperience({
   const [qError, setQError] = useState("");
 
   const isEs = lang === "es";
-  const { settings, plans } = initialData;
+  const { settings, plans, services } = initialData;
 
   const handleQuickQuote = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -273,18 +275,18 @@ export function PlansPageExperience({
         onCurrencyChange={setCurrency}
       />
 
-      {/* Unified Wide Horizontal Monolith Rows for Single-Piece Services (matches full studio craft & live COP/USD sync) */}
-      <section className="w-full bg-johelo-ink px-4 pt-6 pb-20 text-johelo-paper sm:px-6 md:px-10 md:pb-28">
+      {/* Unified Individual Services Section — LIVE synced with /admin -> Servicios individuales! */}
+      <section className="w-full bg-johelo-ink px-4 pt-4 pb-14 text-johelo-paper sm:px-6 sm:pt-6 sm:pb-20 md:px-10 md:pb-28">
         <div className="mx-auto max-w-[1200px]">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-t border-johelo-paper/10 pt-12">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-t border-johelo-paper/10 pt-10 sm:mb-8 sm:pt-12">
             <div className="min-w-0 max-w-2xl">
               <h2
-                className="font-display m-0 min-w-0 text-[clamp(1.7rem,4.2vw,2.9rem)] leading-[1.04] font-black tracking-[-0.03em] text-johelo-paper uppercase"
+                className="font-display m-0 min-w-0 text-[clamp(1.55rem,5.5vw,2.9rem)] leading-[1.04] font-black tracking-[-0.03em] text-johelo-paper uppercase"
                 style={{ overflowWrap: "break-word" }}
               >
                 {isEs ? "O CONTRATA POR PIEZA." : "OR BOOK INDIVIDUAL PIECES."}
               </h2>
-              <p className="mt-2.5 mb-0 text-[15px] leading-relaxed text-johelo-paper/65">
+              <p className="mt-2 mb-0 text-[14px] leading-relaxed text-johelo-paper/65 sm:mt-2.5 sm:text-[15px]">
                 {isEs
                   ? "No necesitas un paquete entero. Elige exactamente la pieza que necesitas hoy."
                   : "No bundle needed. Pick the exact deliverable that moves your brand forward today."}
@@ -296,90 +298,143 @@ export function PlansPageExperience({
             </span>
           </div>
 
-          <div className="space-y-4">
-            {SINGLE_PIECES.map((piece) => {
-              const title = isEs ? piece.titleEs : piece.titleEn;
-              const desc = isEs ? piece.descEs : piece.descEn;
-              const unit = isEs ? piece.unitEs : piece.unitEn;
-              const service = isEs ? piece.serviceEs : piece.serviceEn;
-              const deliverables = isEs ? piece.deliverablesEs : piece.deliverablesEn;
-              const amount = currency === "COP" ? piece.priceCop : piece.priceUsd;
-              const href = `/agendar?service=${encodeURIComponent(service)}&plan=${encodeURIComponent(title)}`;
+          <div className="space-y-3 sm:space-y-4">
+            {services && services.length > 0
+              ? services.map((srv) => {
+                  const title = isEs ? srv.title_es : srv.title_en;
+                  const desc = isEs ? srv.note_es : srv.note_en;
+                  const priceHint =
+                    currency === "COP"
+                      ? srv.price_hint_es || srv.price_hint_en
+                      : srv.price_hint_en || srv.price_hint_es;
+                  const catLabel = CATEGORY_LABELS[lang][srv.category];
+                  const href = `/agendar?service=${encodeURIComponent(title)}&plan=${encodeURIComponent(title)}`;
 
-              return (
-                <article
-                  key={piece.id}
-                  className="group relative flex flex-col justify-between gap-6 rounded-[24px] border border-johelo-paper/12 bg-johelo-ink-soft/90 px-6 py-6 transition-colors duration-200 hover:border-johelo-orange/55 sm:px-8 sm:py-7 lg:flex-row lg:items-center"
-                >
-                  {/* Left: vibrant title + 1-line description + checkmarked deliverables strip */}
-                  <div className="min-w-0 flex-1">
-                    <h3 className="m-0 text-xl font-semibold tracking-[-0.02em] text-johelo-orange sm:text-2xl">
-                      {title}
-                    </h3>
-                    <p className="mt-1.5 mb-0 max-w-[58ch] text-[14px] leading-relaxed text-johelo-paper/70 sm:text-[15px]">
-                      {desc}
-                    </p>
-
-                    <ul className="m-0 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 list-none p-0 text-[13px] font-medium text-johelo-paper/85">
-                      {deliverables.map((feat) => (
-                        <li key={feat} className="inline-flex items-center gap-2">
-                          <CheckCircle2
-                            className="h-4 w-4 shrink-0 text-johelo-green"
-                            aria-hidden="true"
-                          />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* Right: Large tabular starting price + crisp high-contrast pill CTA */}
-                  <div className="flex shrink-0 flex-col items-start justify-between gap-4 border-t border-johelo-paper/10 pt-5 sm:flex-row sm:items-center lg:flex-col lg:items-end lg:border-t-0 lg:pt-0">
-                    <div className="flex items-baseline gap-1.5 tabular-nums lg:text-right">
-                      {amount !== null ? (
-                        <>
-                          <span className="mr-1 text-xs font-medium text-johelo-paper/50">
-                            {isEs ? "Desde" : "From"}
-                          </span>
-                          <span className="text-3xl font-bold tracking-[-0.03em] text-johelo-paper sm:text-4xl">
-                            {mounted ? (
-                              <NumberFlow
-                                value={amount}
-                                locales={currency === "COP" ? "es-CO" : "en-US"}
-                                format={{
-                                  style: "currency",
-                                  currency,
-                                  maximumFractionDigits: 0,
-                                }}
-                              />
-                            ) : (
-                              new Intl.NumberFormat(currency === "COP" ? "es-CO" : "en-US", {
-                                style: "currency",
-                                currency,
-                                maximumFractionDigits: 0,
-                              }).format(amount)
-                            )}
-                          </span>
-                          <span className="text-xs font-medium text-johelo-paper/55">{unit}</span>
-                        </>
-                      ) : (
-                        <span className="text-2xl font-bold tracking-[-0.025em] text-johelo-paper sm:text-3xl">
-                          {isEs ? "A tu medida" : "Custom quote"}
-                        </span>
-                      )}
-                    </div>
-
-                    <a
-                      href={href}
-                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-johelo-paper px-6 text-sm font-semibold text-johelo-ink no-underline transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                  return (
+                    <article
+                      key={srv.id}
+                      className="group relative flex flex-col justify-between gap-4 rounded-[20px] border border-johelo-paper/12 bg-johelo-ink-soft/90 px-5 py-5 transition-colors duration-200 hover:border-johelo-orange/55 sm:gap-6 sm:rounded-[24px] sm:px-8 sm:py-7 lg:flex-row lg:items-center"
                     >
-                      <span>{isEs ? "Reunirnos" : "Let's meet"}</span>
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                          <span className="font-mono-tech rounded-full border border-johelo-paper/14 px-2.5 py-0.5 text-[10px] font-bold text-johelo-paper/65">
+                            {catLabel}
+                          </span>
+                          {srv.is_primary === 1 && (
+                            <span className="font-mono-tech rounded-full bg-johelo-orange/18 px-2.5 py-0.5 text-[10px] font-bold text-johelo-orange">
+                              {isEs ? "Servicio estrella" : "Top pick"}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="m-0 text-lg font-semibold tracking-[-0.02em] text-johelo-orange sm:text-2xl">
+                          {title}
+                        </h3>
+                        {desc && (
+                          <p className="mt-1.5 mb-0 max-w-[58ch] text-[13.5px] leading-relaxed text-johelo-paper/72 sm:text-[15px]">
+                            {desc}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 border-t border-johelo-paper/10 pt-4 sm:flex-row sm:items-center lg:flex-col lg:items-end lg:border-t-0 lg:pt-0">
+                        <div className="tabular-nums lg:text-right">
+                          <span className="text-xl font-bold tracking-[-0.025em] text-johelo-paper sm:text-2xl">
+                            {priceHint || (isEs ? "A tu medida" : "Custom quote")}
+                          </span>
+                        </div>
+
+                        <a
+                          href={href}
+                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-johelo-paper px-6 text-sm font-semibold text-johelo-ink no-underline transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                        >
+                          <span>{isEs ? "Reunirnos" : "Let's meet"}</span>
+                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })
+              : SINGLE_PIECES.map((piece) => {
+                  const title = isEs ? piece.titleEs : piece.titleEn;
+                  const desc = isEs ? piece.descEs : piece.descEn;
+                  const unit = isEs ? piece.unitEs : piece.unitEn;
+                  const service = isEs ? piece.serviceEs : piece.serviceEn;
+                  const deliverables = isEs ? piece.deliverablesEs : piece.deliverablesEn;
+                  const amount = currency === "COP" ? piece.priceCop : piece.priceUsd;
+                  const href = `/agendar?service=${encodeURIComponent(service)}&plan=${encodeURIComponent(title)}`;
+
+                  return (
+                    <article
+                      key={piece.id}
+                      className="group relative flex flex-col justify-between gap-6 rounded-[24px] border border-johelo-paper/12 bg-johelo-ink-soft/90 px-5 py-5 transition-colors duration-200 hover:border-johelo-orange/55 sm:px-8 sm:py-7 lg:flex-row lg:items-center"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <h3 className="m-0 text-xl font-semibold tracking-[-0.02em] text-johelo-orange sm:text-2xl">
+                          {title}
+                        </h3>
+                        <p className="mt-1.5 mb-0 max-w-[58ch] text-[14px] leading-relaxed text-johelo-paper/70 sm:text-[15px]">
+                          {desc}
+                        </p>
+
+                        <ul className="m-0 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 list-none p-0 text-[13px] font-medium text-johelo-paper/85">
+                          {deliverables.map((feat) => (
+                            <li key={feat} className="inline-flex items-center gap-2">
+                              <CheckCircle2
+                                className="h-4 w-4 shrink-0 text-johelo-green"
+                                aria-hidden="true"
+                              />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-stretch justify-between gap-4 border-t border-johelo-paper/10 pt-5 sm:flex-row sm:items-center lg:flex-col lg:items-end lg:border-t-0 lg:pt-0">
+                        <div className="flex items-baseline gap-1.5 tabular-nums lg:text-right">
+                          {amount !== null ? (
+                            <>
+                              <span className="mr-1 text-xs font-medium text-johelo-paper/50">
+                                {isEs ? "Desde" : "From"}
+                              </span>
+                              <span className="text-3xl font-bold tracking-[-0.03em] text-johelo-paper sm:text-4xl">
+                                {mounted ? (
+                                  <NumberFlow
+                                    value={amount}
+                                    locales={currency === "COP" ? "es-CO" : "en-US"}
+                                    format={{
+                                      style: "currency",
+                                      currency,
+                                      maximumFractionDigits: 0,
+                                    }}
+                                  />
+                                ) : (
+                                  new Intl.NumberFormat(currency === "COP" ? "es-CO" : "en-US", {
+                                    style: "currency",
+                                    currency,
+                                    maximumFractionDigits: 0,
+                                  }).format(amount)
+                                )}
+                              </span>
+                              <span className="text-xs font-medium text-johelo-paper/55">{unit}</span>
+                            </>
+                          ) : (
+                            <span className="text-2xl font-bold tracking-[-0.025em] text-johelo-paper sm:text-3xl">
+                              {isEs ? "A tu medida" : "Custom quote"}
+                            </span>
+                          )}
+                        </div>
+
+                        <a
+                          href={href}
+                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-johelo-paper px-6 text-sm font-semibold text-johelo-ink no-underline transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                        >
+                          <span>{isEs ? "Reunirnos" : "Let's meet"}</span>
+                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
           </div>
           {/* High-intent SEO FAQ Accordion (synced with FAQPage JSON-LD in /planes) */}
           <section
@@ -454,20 +509,20 @@ export function PlansPageExperience({
                   value={qName}
                   onChange={(e) => setQName(e.target.value)}
                   placeholder={isEs ? "Tu nombre o negocio *" : "Your name or brand *"}
-                  className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40"
+                  className="h-12 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:h-11 sm:text-sm"
                 />
                 <input
                   required
                   value={qContact}
                   onChange={(e) => setQContact(e.target.value)}
                   placeholder={isEs ? "Tu WhatsApp o correo *" : "WhatsApp or email *"}
-                  className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40"
+                  className="h-12 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:h-11 sm:text-sm"
                 />
                 <select
                   aria-label={isEs ? "Tipo de proyecto" : "Project type"}
                   value={qService}
                   onChange={(e) => setQService(e.target.value)}
-                  className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-sm text-johelo-paper"
+                  className="h-12 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-[16px] text-johelo-paper sm:h-11 sm:text-sm"
                 >
                   <option value="Página Web / Landing">{isEs ? "Página Web / Tienda" : "Website / Store"}</option>
                   <option value="Edición de Video / Reels">{isEs ? "Edición de Video / Reels" : "Video / Reels"}</option>
@@ -479,7 +534,7 @@ export function PlansPageExperience({
                   value={qBudget}
                   onChange={(e) => setQBudget(e.target.value)}
                   placeholder={isEs ? "Presupuesto aprox. (opcional)" : "Approx. budget (optional)"}
-                  className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40"
+                  className="h-12 rounded-xl border border-johelo-paper/14 bg-johelo-ink px-3.5 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:h-11 sm:text-sm"
                 />
                 <textarea
                   rows={3}
@@ -490,7 +545,7 @@ export function PlansPageExperience({
                       ? "Cuéntame qué quieres lograr o pega un enlace de referencia (opcional)…"
                       : "Tell me your goal or paste a reference link (optional)…"
                   }
-                  className="rounded-xl border border-johelo-paper/14 bg-johelo-ink p-3.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40 sm:col-span-2"
+                  className="rounded-xl border border-johelo-paper/14 bg-johelo-ink p-3.5 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:col-span-2 sm:text-sm"
                 />
                 <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug text-johelo-paper/68 sm:col-span-2">
                   <input
@@ -563,7 +618,7 @@ export function PlansPageExperience({
         </div>
       </section>
 
-      <footer className="border-t border-johelo-paper/12 bg-johelo-footer px-4 py-8 text-johelo-paper/68 sm:px-6 md:px-10">
+      <footer className="border-t border-johelo-paper/12 bg-johelo-footer px-4 pt-8 pb-24 text-johelo-paper/68 sm:px-6 md:px-10 md:pb-8">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4">
           <a
             href="/"
@@ -589,6 +644,8 @@ export function PlansPageExperience({
           </div>
         </div>
       </footer>
+
+      <MobileBottomDock lang={lang} activePath="/planes" />
     </div>
   );
 }

@@ -689,7 +689,7 @@ export function JoheloBookingCalendar({
                   <select
                     value={serviceInterest}
                     onChange={(e) => setServiceInterest(e.target.value)}
-                    className="min-h-[40px] w-full rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-xs leading-normal font-medium text-johelo-paper"
+                    className="min-h-[44px] w-full rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-[16px] leading-normal font-medium text-johelo-paper sm:min-h-[40px] sm:text-xs"
                   >
                     {services.map((s) => {
                       const label = lang === "es" ? s.title_es : s.title_en;
@@ -710,7 +710,7 @@ export function JoheloBookingCalendar({
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                     placeholder={t.namePlaceholder}
-                    className="h-10 rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 text-xs text-johelo-paper placeholder:text-johelo-paper/40"
+                    className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:h-10 sm:text-xs"
                   />
                   <input
                     type="text"
@@ -718,7 +718,7 @@ export function JoheloBookingCalendar({
                     value={clientContact}
                     onChange={(e) => setClientContact(e.target.value)}
                     placeholder={t.contactPlaceholder}
-                    className="h-10 rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 text-xs text-johelo-paper placeholder:text-johelo-paper/40"
+                    className="h-11 rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:h-10 sm:text-xs"
                   />
                 </div>
 
@@ -727,7 +727,7 @@ export function JoheloBookingCalendar({
                   <select
                     value={budgetRange}
                     onChange={(e) => setBudgetRange(e.target.value)}
-                    className="min-h-[40px] w-full rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-xs leading-normal text-johelo-paper"
+                    className="min-h-[44px] w-full rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-[16px] leading-normal text-johelo-paper sm:min-h-[40px] sm:text-xs"
                   >
                     <option value="">{t.budgetLabel}</option>
                     {t.budgets.map((b) => (
@@ -741,7 +741,7 @@ export function JoheloBookingCalendar({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={t.notesPlaceholder}
-                    className="w-full resize-none rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-xs text-johelo-paper placeholder:text-johelo-paper/40"
+                    className="w-full resize-none rounded-xl border border-johelo-paper/14 bg-johelo-ink-soft px-3 py-2 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 sm:text-xs"
                   />
                 </div>
 

@@ -281,7 +281,7 @@ export function ClientChatRoom({
                     ? "Cuéntame más detalles o pega un enlace de referencia..."
                     : "Share more details or paste a reference link..."
                 }
-                className="flex-1 resize-none rounded-2xl border border-johelo-paper/14 bg-johelo-ink-soft px-3.5 py-2.5 text-sm text-johelo-paper placeholder:text-johelo-paper/40 focus:border-johelo-orange focus:outline-none"
+                className="flex-1 resize-none rounded-2xl border border-johelo-paper/14 bg-johelo-ink-soft px-3.5 py-2.5 text-[16px] text-johelo-paper placeholder:text-johelo-paper/40 focus:border-johelo-orange focus:outline-none sm:text-sm"
               />
               <button
                 type="submit"

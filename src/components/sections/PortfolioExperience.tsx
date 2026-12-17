@@ -5,11 +5,15 @@ import { ArrowUpRight } from "lucide-react";
 import { useDeviceTier } from "@/hooks/use-device-tier";
 import { JoheloLogo } from "@/components/ui/johelo-logo";
 import { JoheloKineticHero } from "@/components/ui/johelo-kinetic-hero";
+import { MobileDeckHero } from "@/components/ui/mobile-deck-hero";
+import { MobileBottomDock } from "@/components/ui/mobile-bottom-dock";
 import { DisciplineChapters } from "./DisciplineChapters";
+import { MobileReelsViewer, MobileSocialGallery } from "./MobileSocialGallery";
 import { EdgeBlurMarqueeHero } from "@/components/ui/edge-blur-marquee-hero";
 import { JoheloReviewsMarquee } from "@/components/ui/marquee-01";
 import { ChapterTicker, TransformBox, TriadMarks } from "@/components/ui/brutalist-motifs";
 import { ProjectCaseModal } from "./ProjectCaseModal";
+import { parseVideoUrl } from "@/lib/i18n";
 import type { Lang, PortfolioPayload, ProjectCategory, ProjectItem } from "@/lib/types";
 
 const LazyScatterList = lazy(() => import("@/components/ui/scatter-list"));
@@ -33,6 +37,7 @@ export function PortfolioExperience({
 }: PortfolioExperienceProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const [activeReelId, setActiveReelId] = useState<string | null>(null);
   const [activeCat, setActiveCat] = useState<"all" | ProjectCategory>("all");
 
   const device = useDeviceTier(900);
@@ -62,6 +67,27 @@ export function PortfolioExperience({
     const picked = projects.filter((p) => p.show_in_hero !== 0);
     return picked.length ? picked : projects;
   }, [projects]);
+
+  // All playable reels (9:16 vertical videos first, then other videos) for the fullscreen mobile Reels swipe viewer
+  const videoReels = useMemo(() => {
+    const withVideo = projects.filter((p) => Boolean(parseVideoUrl(p.video_url)));
+    const vertical = withVideo.filter((p) => p.video_aspect === "9:16" || p.category === "video");
+    const rest = withVideo.filter((p) => !vertical.some((v) => v.id === p.id));
+    return [...vertical, ...rest];
+  }, [projects]);
+
+  const scrollToMobileGallery = () => {
+    const el = document.getElementById("galeria-movil") || document.getElementById("trabajos");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleOpenReels = (project: ProjectItem) => {
+    if (videoReels.some((r) => r.id === project.id)) {
+      setActiveReelId(project.id);
+      return;
+    }
+    setActiveProject(project);
+  };
 
   const scatterItems = useMemo(
     () =>
@@ -101,22 +127,46 @@ export function PortfolioExperience({
 
   return (
     <div className="min-h-screen w-full bg-johelo-ink text-johelo-paper">
-      {/* BAND 1: DARK BRUTALIST CINEMA HERO + HUGE SHOWREEL */}
-      <JoheloKineticHero
+      {/* BAND 1A (MOBILE ONLY < 768px): OPTION A — ANAMORPHIC 3D FANNED TACTILE DECK HERO */}
+      <MobileDeckHero
         lang={lang}
         onToggleLang={handleToggleLang}
         settings={settings}
-        projects={heroProjects}
+        projects={projects}
         onInspectProject={setActiveProject}
+        onOpenReels={handleOpenReels}
+        onJumpToGallery={scrollToMobileGallery}
         reducedMotion={device.reducedMotion}
       />
 
-      {/* BAND 2: PAPER-GRID MANIFESTO + FULL-SCALE DISCIPLINE CHAPTERS (9:16 Reels, Web, Identity, Packaging) */}
-      <DisciplineChapters
+      {/* BAND 1B (DESKTOP >= 768px): DARK BRUTALIST CINEMA HERO + HUGE SHOWREEL (UNTOUCHED) */}
+      <div className="hidden md:block">
+        <JoheloKineticHero
+          lang={lang}
+          onToggleLang={handleToggleLang}
+          settings={settings}
+          projects={heroProjects}
+          onInspectProject={setActiveProject}
+          reducedMotion={device.reducedMotion}
+        />
+      </div>
+
+      {/* BAND 2A (MOBILE ONLY < 768px): SOCIAL 2-COL GALLERY + FULLSCREEN REELS ENTRY */}
+      <MobileSocialGallery
         projects={projects}
         lang={lang}
         onInspectProject={setActiveProject}
+        onOpenReels={handleOpenReels}
       />
+
+      {/* BAND 2B (DESKTOP >= 768px): PAPER-GRID MANIFESTO + FULL-SCALE DISCIPLINE CHAPTERS (UNTOUCHED) */}
+      <div className="hidden md:block">
+        <DisciplineChapters
+          projects={projects}
+          lang={lang}
+          onInspectProject={setActiveProject}
+        />
+      </div>
 
       {/* BAND 3: CAPABILITIES WORKBENCH */}
       <section id="servicios" className="w-full border-t border-johelo-paper/10 bg-johelo-ink text-johelo-paper">
@@ -364,7 +414,7 @@ export function PortfolioExperience({
         </div>
       </section>
 
-      <footer className="w-full border-t border-johelo-paper/10 bg-johelo-footer py-7 text-johelo-paper/62">
+      <footer className="w-full border-t border-johelo-paper/10 bg-johelo-footer pt-7 pb-24 text-johelo-paper/62 md:pb-7">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 px-4 text-xs sm:px-6 md:px-10">
           <div className="flex items-center gap-2.5">
             <JoheloLogo className="h-6 w-auto text-johelo-orange" />
@@ -422,6 +472,20 @@ export function PortfolioExperience({
         onRequestSimilar={(serviceLabel) => {
           window.location.href = `/agendar?service=${encodeURIComponent(serviceLabel)}`;
         }}
+      />
+
+      <MobileReelsViewer
+        reels={videoReels}
+        initialProjectId={activeReelId}
+        lang={lang}
+        onClose={() => setActiveReelId(null)}
+        onInspectDetails={(proj) => setActiveProject(proj)}
+      />
+
+      <MobileBottomDock
+        lang={lang}
+        activePath="/"
+        onGalleryTap={scrollToMobileGallery}
       />
     </div>
   );

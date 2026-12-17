@@ -88,13 +88,13 @@ export function PricingSection({
   const visiblePlans = plans.filter((p) => p.billing_kind === billing && p.published !== 0);
 
   return (
-    <section className="relative overflow-hidden bg-johelo-ink px-4 pt-12 pb-10 text-johelo-paper sm:px-6 md:px-10 md:pt-16 md:pb-12">
+    <section className="relative overflow-hidden bg-johelo-ink px-4 pt-7 pb-8 text-johelo-paper sm:px-6 sm:pt-12 sm:pb-10 md:px-10 md:pt-16 md:pb-12">
       <div aria-hidden="true" className="hero-atmosphere pointer-events-none absolute inset-0" />
 
       <div className="relative z-10 mx-auto max-w-[1200px]">
         <div className="mx-auto max-w-2xl text-center">
           <h1
-            className="m-0 min-w-0 text-[clamp(2.3rem,6.4vw,4rem)] leading-[1.01] font-semibold tracking-[-0.035em] text-balance"
+            className="m-0 min-w-0 text-[clamp(1.85rem,6.4vw,4rem)] leading-[1.03] font-semibold tracking-[-0.035em] text-balance"
             style={{ overflowWrap: "break-word" }}
           >
             {title ||
@@ -102,7 +102,7 @@ export function PricingSection({
                 ? "Inversión clara, sin letra pequeña."
                 : "Clear estimates, zero agency fluff.")}
           </h1>
-          <p className="mx-auto mt-4 max-w-[52ch] text-[16px] leading-relaxed text-johelo-paper/70">
+          <p className="mx-auto mt-3 max-w-[52ch] text-[14.5px] leading-relaxed text-johelo-paper/70 sm:mt-4 sm:text-[16px]">
             {description ||
               (lang === "es"
                 ? "Referencias reales para ubicar tu presupuesto. Cada proyecto se ajusta contigo antes de arrancar."
@@ -111,7 +111,7 @@ export function PricingSection({
         </div>
 
         {/* Controls: One-time vs Monthly + COP vs USD */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:mt-8 sm:gap-3">
           <div className="relative inline-flex items-center rounded-full border border-johelo-paper/14 bg-johelo-ink-soft p-1">
             <div
               aria-hidden="true"
@@ -173,8 +173,15 @@ export function PricingSection({
           </div>
         </div>
 
-        {/* Plan cards */}
-        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3 lg:items-stretch">
+        {/* Mobile swipe cue */}
+        <p className="font-mono-tech mt-6 mb-0 text-center text-[11px] font-semibold text-johelo-paper/50 lg:hidden">
+          {lang === "es"
+            ? "← Desliza para comparar los 3 paquetes →"
+            : "← Swipe to compare all 3 packages →"}
+        </p>
+
+        {/* Plan cards: horizontal swipe deck on mobile (< lg), 3-column grid on desktop */}
+        <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pt-4 pb-2 lg:mx-0 lg:mt-10 lg:grid lg:grid-cols-3 lg:items-stretch lg:gap-5 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0">
           {visiblePlans.map((plan) => {
             const name = lang === "es" ? plan.name_es : plan.name_en;
             const desc = lang === "es" ? plan.desc_es : plan.desc_en;
@@ -188,7 +195,7 @@ export function PricingSection({
               <article
                 key={plan.id}
                 className={cn(
-                  "relative flex flex-col rounded-[26px] p-6 transition-transform duration-300 sm:p-7",
+                  "relative flex w-[84vw] max-w-[360px] shrink-0 snap-center flex-col rounded-[24px] p-5 transition-transform duration-300 sm:p-7 lg:w-auto lg:max-w-none lg:shrink lg:rounded-[26px]",
                   isPopular
                     ? "border-2 border-johelo-orange bg-johelo-ink-soft lg:-translate-y-2"
                     : "border border-johelo-paper/12 bg-johelo-ink-soft/80"
