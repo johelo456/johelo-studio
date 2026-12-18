@@ -12,8 +12,17 @@ function isSaveDataEnabled(): boolean {
   return Boolean(conn?.saveData);
 }
 
+/**
+ * True ONLY on Safari/iOS WebKit where native HLS is built into `<video>`.
+ * Chrome/Edge/Android sometimes return "maybe" for canPlayType(mpegurl) without actually
+ * decoding HLS natively — per hls.js best practices, always prefer MSE (`hls.js`) there.
+ */
 export function supportsNativeHls(): boolean {
-  if (typeof document === "undefined") return false;
+  if (typeof document === "undefined" || typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  const isSafari = /safari/i.test(ua) && !/chrome|chromium|crios|android|edg|opr|fxios/i.test(ua);
+  const isIosWebKit = /iphone|ipad|ipod/i.test(ua);
+  if (!isSafari && !isIosWebKit) return false;
   const v = document.createElement("video");
   return (
     v.canPlayType("application/vnd.apple.mpegurl") === "probably" ||
@@ -93,7 +102,7 @@ export async function prewarmVideo(
       const masterText = await masterRes.text();
       if (!includeChunk) return;
 
-      // Pick a fast-start tier (540p/360p — usually index 2 or middle tier in Cloudinary's descending ladder)
+      // Pick the ~540p fast-start tier (matching hls.js initial ABR estimate of ~1.8 Mbps for a 100% cache hit)
       const variants = masterText
         .split(/\r?\n/)
         .map((l) => l.trim())

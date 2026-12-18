@@ -151,9 +151,9 @@ export const InstantVideo = forwardRef<HTMLVideoElement, InstantVideoProps>(func
         const hls = new Hls({
           autoStartLoad: true,
           startPosition: -1,
-          // Start fast on lightweight sub-500KB tier, then climb cleanly to 720p/1080p
+          // Start fast on ~540p (1.64 Mbps — already prewarmed on pointerdown!), then climb cleanly to 720p/1080p
           startLevel: -1,
-          abrEwmaDefaultEstimate: 1_400_000,
+          abrEwmaDefaultEstimate: 1_850_000,
           capLevelToPlayerSize: true,
           maxBufferLength: 10,
           maxMaxBufferLength: 20,
