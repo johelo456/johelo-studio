@@ -149,10 +149,8 @@ export const InstantVideo = forwardRef<HTMLVideoElement, InstantVideoProps>(func
           return;
         }
         const hls = new Hls({
-          autoStartLoad: true,
+          autoStartLoad: false,
           startPosition: -1,
-          // Start fast on ~540p (1.64 Mbps — already prewarmed on pointerdown!), then climb cleanly to 720p/1080p
-          startLevel: -1,
           abrEwmaDefaultEstimate: 1_850_000,
           capLevelToPlayerSize: true,
           maxBufferLength: 10,
@@ -169,7 +167,14 @@ export const InstantVideo = forwardRef<HTMLVideoElement, InstantVideoProps>(func
             attachFallbackMp4();
           }
         });
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        hls.on(Hls.Events.MANIFEST_PARSED, (_ev, data) => {
+          // Lock first chunk directly to the exact tier prewarmed on pointerdown (~540p = 100% HTTP cache hit),
+          // then let ABR climb automatically to 720p/1080p on chunk 2!
+          const count = data.levels.length;
+          if (count > 0) {
+            hls.startLevel = count >= 4 ? 2 : Math.min(1, count - 1);
+          }
+          hls.startLoad(-1);
           startPlaybackIfActive();
         });
 

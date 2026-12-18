@@ -5,6 +5,7 @@ import { parseVideoUrl } from "./i18n";
 
 let hlsModulePromise: Promise<typeof HlsType | null> | null = null;
 const warmedUrls = new Set<string>();
+const masterManifestCache = new Map<string, string>();
 
 function isSaveDataEnabled(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -94,22 +95,39 @@ export async function prewarmVideo(
 
   try {
     if (parsed.hlsSrc) {
-      const masterRes = await fetch(parsed.hlsSrc, {
-        mode: "cors",
-        credentials: "omit",
-      });
-      if (!masterRes.ok) return;
-      const masterText = await masterRes.text();
+      let masterText = masterManifestCache.get(parsed.hlsSrc);
+      if (!masterText) {
+        const masterRes = await fetch(parsed.hlsSrc, {
+          mode: "cors",
+          credentials: "omit",
+        });
+        if (!masterRes.ok) return;
+        masterText = await masterRes.text();
+        masterManifestCache.set(parsed.hlsSrc, masterText);
+      }
       if (!includeChunk) return;
 
-      // Pick the ~540p fast-start tier (matching hls.js initial ABR estimate of ~1.8 Mbps for a 100% cache hit)
-      const variants = masterText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith("#"));
-      if (variants.length === 0) return;
+      // Pick the ~540p fast-start tier (sorted ascending by BANDWIDTH so index matches hls.js level index!)
+      const parsedVariants: { bandwidth: number; uri: string }[] = [];
+      const lines = masterText.split(/\r?\n/).map((l) => l.trim());
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].startsWith("#EXT-X-STREAM-INF")) {
+          const bwMatch = lines[i].match(/BANDWIDTH=(\d+)/i);
+          const nextUri = lines[i + 1];
+          if (nextUri && !nextUri.startsWith("#")) {
+            parsedVariants.push({
+              bandwidth: bwMatch ? Number(bwMatch[1]) : 0,
+              uri: nextUri,
+            });
+          }
+        }
+      }
+      parsedVariants.sort((a, b) => a.bandwidth - b.bandwidth);
+      if (parsedVariants.length === 0) return;
 
-      const fastVariant = variants[Math.min(2, variants.length - 1)] || variants[0];
+      // Index 1 (~360p-540p) on 3-tier ladders or index 2 (~540p) on 5-tier ladders — matches InstantVideo startLevel!
+      const targetIdx = parsedVariants.length >= 4 ? 2 : Math.min(1, parsedVariants.length - 1);
+      const fastVariant = parsedVariants[targetIdx]?.uri || parsedVariants[0].uri;
       const subUrl = new URL(fastVariant, parsed.hlsSrc).toString();
       const subRes = await fetch(subUrl, { mode: "cors", credentials: "omit" });
       if (!subRes.ok) return;
