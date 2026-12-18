@@ -322,8 +322,35 @@ export type ParsedVideo =
   | { kind: "youtube"; embedUrl: string; heroEmbedUrl: string; watchUrl: string; id: string }
   | { kind: "vimeo"; embedUrl: string; watchUrl: string }
   | { kind: "iframe"; embedUrl: string; watchUrl: string }
-  | { kind: "direct"; src: string }
+  | { kind: "direct"; src: string; hlsSrc?: string; fastSrc?: string }
   | null;
+
+export function deriveCloudinaryAdaptiveUrls(url: string): {
+  hlsSrc?: string;
+  fastSrc?: string;
+} {
+  if (!/res\.cloudinary\.com\/[^/]+\/video\/upload\//i.test(url)) return {};
+  const clean = url.split("?")[0];
+  const hasVersion = /\/video\/upload\/(?:[^/]+\/)?v\d+\//i.test(clean);
+  const hlsBase = hasVersion
+    ? clean.replace(/\/video\/upload\/(?:[^/]+\/)?(v\d+\/)/i, "/video/upload/sp_auto/$1")
+    : clean.replace(/\/video\/upload\//i, "/video/upload/sp_auto/");
+  const hlsSrc = /\.(m3u8)$/i.test(hlsBase)
+    ? hlsBase
+    : hlsBase.replace(/\.(mp4|mov|webm|mkv)$/i, "") + ".m3u8";
+
+  const fastBase = hasVersion
+    ? clean.replace(
+        /\/video\/upload\/(?:[^/]+\/)?(v\d+\/)/i,
+        "/video/upload/c_limit,w_720,f_mp4,q_auto:good,vc_auto/$1"
+      )
+    : clean.replace(
+        /\/video\/upload\//i,
+        "/video/upload/c_limit,w_720,f_mp4,q_auto:good,vc_auto/"
+      );
+  const fastSrc = fastBase.replace(/\.(m3u8|mov|webm|mkv)$/i, ".mp4");
+  return { hlsSrc, fastSrc };
+}
 
 export function parseVideoUrl(url?: string): ParsedVideo {
   if (!url) return null;
@@ -378,13 +405,19 @@ export function parseVideoUrl(url?: string): ParsedVideo {
     };
   }
 
-  // Direct MP4 / WebM / MOV / Cloudinary / R2 CDN stream
+  // Direct MP4 / WebM / MOV / HLS / Cloudinary / R2 CDN stream
   if (
-    /^https?:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(trimmed) ||
+    /^https?:\/\/.+\.(mp4|webm|mov|m3u8)(\?.*)?$/i.test(trimmed) ||
     /res\.cloudinary\.com\/.+\/video\/upload\//i.test(trimmed) ||
     trimmed.startsWith("/api/media/")
   ) {
-    return { kind: "direct", src: trimmed };
+    const adaptive = deriveCloudinaryAdaptiveUrls(trimmed);
+    return {
+      kind: "direct",
+      src: trimmed,
+      hlsSrc: /\.m3u8(\?.*)?$/i.test(trimmed) ? trimmed : adaptive.hlsSrc,
+      fastSrc: adaptive.fastSrc,
+    };
   }
 
   return null;

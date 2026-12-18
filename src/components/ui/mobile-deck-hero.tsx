@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Layers, Play } from "lucide-react";
 import { SiteHeader } from "./johelo-kinetic-hero";
@@ -11,6 +11,7 @@ import {
   type CircularGalleryItem,
 } from "./circular-gallery";
 import { CATEGORY_LABELS, parseVideoUrl } from "@/lib/i18n";
+import { prewarmVideo } from "@/lib/video-prewarm";
 import type { Lang, ProjectCategory, ProjectItem, SiteSettings } from "@/lib/types";
 
 export interface MobileDeckHeroProps {
@@ -103,6 +104,12 @@ export function MobileDeckHero({
 
   const count = deck.length;
   const activeProject = deck[activeIdx % Math.max(1, count)] ?? deck[0];
+
+  useEffect(() => {
+    if (activeProject?.video_url) {
+      void prewarmVideo(activeProject.video_url, { includeFirstChunk: false });
+    }
+  }, [activeProject?.video_url]);
 
   const openProject = useCallback(
     (proj: ProjectItem) => {
@@ -264,6 +271,9 @@ export function MobileDeckHero({
 
               <button
                 type="button"
+                onPointerDown={() => {
+                  if (activeProject.video_url) void prewarmVideo(activeProject.video_url);
+                }}
                 onClick={() => openProject(activeProject)}
                 className="flex min-h-[58px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 rounded-[20px] border border-white/15 bg-johelo-ink-soft/78 px-3.5 py-2 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_30px_-10px_rgba(0,0,0,0.8)] backdrop-blur-2xl backdrop-saturate-150 transition-colors active:border-johelo-orange"
               >

@@ -22,7 +22,9 @@ import {
   X,
 } from "lucide-react";
 import { ChapterTicker } from "@/components/ui/brutalist-motifs";
+import { InstantVideo } from "@/components/ui/instant-video";
 import { CATEGORY_LABELS, getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
+import { prewarmVideo } from "@/lib/video-prewarm";
 import type { Lang, ProjectItem } from "@/lib/types";
 
 type MobileGalleryTab = "all" | "reels" | "web" | "design";
@@ -200,6 +202,12 @@ export function MobileSocialGallery({
               <button
                 key={proj.id}
                 type="button"
+                onPointerDown={() => {
+                  if (proj.video_url) void prewarmVideo(proj.video_url);
+                }}
+                onMouseEnter={() => {
+                  if (proj.video_url) void prewarmVideo(proj.video_url, { includeFirstChunk: false });
+                }}
                 onClick={() => handleTileTap(proj)}
                 aria-label={`${isEs ? "Ver" : "Open"} ${title}`}
                 className={`group relative block w-full cursor-pointer overflow-hidden rounded-[16px] border border-johelo-ink/14 bg-johelo-ink p-0 text-left focus-visible:outline-2 focus-visible:outline-johelo-orange ${
@@ -371,25 +379,14 @@ export function MobileReelsViewer({
     return () => io.disconnect();
   }, [isOpen, reels.length]);
 
-  // Play ONLY the active video reel and pause all off-screen reels
+  // Prewarm next 1-2 upcoming reels so vertical swiping starts on frame 0 with zero stall
   useEffect(() => {
     if (!isOpen) return;
-    reels.forEach((r, idx) => {
-      const vid = videoRefs.current[r.id];
-      if (!vid) return;
-      if (idx === activeIdx && pausedId !== r.id) {
-        vid.muted = muted;
-        vid.play().catch(() => {
-          // If browser blocks unmuted autoplay on swipe, gracefully start muted so motion never freezes
-          vid.muted = true;
-          setMuted(true);
-          vid.play().catch(() => undefined);
-        });
-      } else {
-        vid.pause();
-      }
-    });
-  }, [isOpen, activeIdx, pausedId, muted, reels]);
+    const next1 = reels[activeIdx + 1];
+    const next2 = reels[activeIdx + 2];
+    if (next1?.video_url) void prewarmVideo(next1.video_url, { includeFirstChunk: true });
+    if (next2?.video_url) void prewarmVideo(next2.video_url, { includeFirstChunk: false });
+  }, [isOpen, activeIdx, reels]);
 
   if (!isOpen) return null;
 
@@ -475,18 +472,24 @@ export function MobileReelsViewer({
             >
               {/* Fullscreen Media Stage */}
               {parsed?.kind === "direct" ? (
-                <video
+                <InstantVideo
                   ref={(el) => {
                     videoRefs.current[proj.id] = el;
                   }}
                   src={parsed.src}
+                  hlsSrc={parsed.hlsSrc}
+                  fastSrc={parsed.fastSrc}
                   poster={proj.cover_image}
+                  active={isCurrent && !isPaused}
+                  shouldLoad={Math.abs(idx - activeIdx) <= 1}
+                  autoPlay
                   playsInline
                   loop
                   muted={muted}
-                  preload={Math.abs(idx - activeIdx) <= 1 ? "auto" : "metadata"}
+                  onMutedAutoFallback={() => setMuted(true)}
                   onClick={() => handleTogglePlay(proj.id)}
                   className="h-full w-full cursor-pointer object-cover"
+                  posterClassName="object-cover"
                 />
               ) : parsed ? (
                 isCurrent ? (

@@ -1,0 +1,155 @@
+"use client";
+
+import type HlsType from "hls.js";
+import { parseVideoUrl } from "./i18n";
+
+let hlsModulePromise: Promise<typeof HlsType | null> | null = null;
+const warmedUrls = new Set<string>();
+
+function isSaveDataEnabled(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return Boolean(conn?.saveData);
+}
+
+export function supportsNativeHls(): boolean {
+  if (typeof document === "undefined") return false;
+  const v = document.createElement("video");
+  return (
+    v.canPlayType("application/vnd.apple.mpegurl") === "probably" ||
+    v.canPlayType("application/vnd.apple.mpegurl") === "maybe"
+  );
+}
+
+/**
+ * Lazily imports and caches `hls.js` so initial page load pays 0 KB,
+ * while subsequent video taps mount HLS playback in < 5ms.
+ */
+export function loadHlsLibrary(): Promise<typeof HlsType | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (supportsNativeHls()) return Promise.resolve(null);
+  if (!hlsModulePromise) {
+    hlsModulePromise = import("hls.js")
+      .then((mod) => mod.default ?? (mod as unknown as typeof HlsType))
+      .catch(() => null);
+  }
+  return hlsModulePromise;
+}
+
+/**
+ * Schedules a non-blocking idle warmup of `hls.js` (plus optional top hero video manifest)
+ * so the player engine is already parsed in RAM before the visitor taps their first video.
+ */
+export function scheduleIdleVideoEngineWarmup(firstVideoUrl?: string): void {
+  if (typeof window === "undefined" || isSaveDataEnabled()) return;
+  const run = () => {
+    void loadHlsLibrary();
+    if (firstVideoUrl) void prewarmVideo(firstVideoUrl, { includeFirstChunk: false });
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === "function") {
+    win.requestIdleCallback(run, { timeout: 2200 });
+  } else {
+    window.setTimeout(run, 1200);
+  }
+}
+
+/**
+ * TikTok/Reels-style intent prewarmer:
+ * Triggered on `onPointerDown` / `onTouchStart` / `onMouseEnter` (~150-350ms BEFORE click!)
+ * or for the next slide in `MobileReelsViewer`.
+ *
+ * Fetches the Cloudinary HLS master `.m3u8` + fast mid-tier sub-playlist + init/seg0 byte-range
+ * straight into the browser HTTP cache so `<InstantVideo />` renders frame 0 nearly instantly.
+ */
+export async function prewarmVideo(
+  videoUrl?: string,
+  options?: { includeFirstChunk?: boolean }
+): Promise<void> {
+  if (typeof window === "undefined" || !videoUrl || isSaveDataEnabled()) return;
+  const parsed = parseVideoUrl(videoUrl);
+  if (!parsed || parsed.kind !== "direct") return;
+
+  const target = parsed.hlsSrc || parsed.fastSrc || parsed.src;
+  const includeChunk = options?.includeFirstChunk ?? true;
+  const cacheKey = `${target}|${includeChunk ? "chunk" : "meta"}`;
+  if (warmedUrls.has(cacheKey)) return;
+  warmedUrls.add(cacheKey);
+
+  // Ensure HLS engine is warm in parallel on non-Safari browsers
+  if (parsed.hlsSrc && !supportsNativeHls()) {
+    void loadHlsLibrary();
+  }
+
+  try {
+    if (parsed.hlsSrc) {
+      const masterRes = await fetch(parsed.hlsSrc, {
+        mode: "cors",
+        credentials: "omit",
+      });
+      if (!masterRes.ok) return;
+      const masterText = await masterRes.text();
+      if (!includeChunk) return;
+
+      // Pick a fast-start tier (540p/360p — usually index 2 or middle tier in Cloudinary's descending ladder)
+      const variants = masterText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith("#"));
+      if (variants.length === 0) return;
+
+      const fastVariant = variants[Math.min(2, variants.length - 1)] || variants[0];
+      const subUrl = new URL(fastVariant, parsed.hlsSrc).toString();
+      const subRes = await fetch(subUrl, { mode: "cors", credentials: "omit" });
+      if (!subRes.ok) return;
+      const subText = await subRes.text();
+
+      // Warm the CMAF init map + first segment byte-range into the browser HTTP cache
+      const mapMatch = subText.match(/#EXT-X-MAP:URI="([^"]+)"(?:,BYTERANGE="(\d+)@(\d+)")?/i);
+      const segRangeMatch = subText.match(/#EXT-X-BYTERANGE:(\d+)(?:@(\d+))?/i);
+      const segLine = subText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find((l) => l && !l.startsWith("#"));
+
+      if (mapMatch?.[1] && mapMatch[2] && mapMatch[3]) {
+        const initUrl = new URL(mapMatch[1], subUrl).toString();
+        const start = Number(mapMatch[3]);
+        const end = start + Number(mapMatch[2]) - 1;
+        void fetch(initUrl, {
+          mode: "cors",
+          credentials: "omit",
+          headers: { Range: `bytes=${start}-${end}` },
+        }).catch(() => undefined);
+      }
+
+      if (segLine && segRangeMatch?.[1]) {
+        const segUrl = new URL(segLine, subUrl).toString();
+        const len = Number(segRangeMatch[1]);
+        const offset = segRangeMatch[2] ? Number(segRangeMatch[2]) : 0;
+        // Cap prewarm fetch to <= 1.2 MB so mobile data stays super light
+        if (len > 0 && len <= 1_250_000) {
+          void fetch(segUrl, {
+            mode: "cors",
+            credentials: "omit",
+            headers: { Range: `bytes=${offset}-${offset + len - 1}` },
+          }).catch(() => undefined);
+        }
+      }
+      return;
+    }
+
+    // Non-Cloudinary direct MP4: warm first 256 KB (moov atom + first keyframe)
+    if (includeChunk) {
+      await fetch(target, {
+        mode: "cors",
+        credentials: "omit",
+        headers: { Range: "bytes=0-262143" },
+      });
+    }
+  } catch {
+    // Silent best-effort prewarm; never interrupts UI
+  }
+}

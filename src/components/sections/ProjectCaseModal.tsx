@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { GradualBlur } from "@/components/ui/gradual-blur";
+import { InstantVideo } from "@/components/ui/instant-video";
 import { CATEGORY_LABELS, UI_COPY, getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
 import type { Lang, ProjectItem } from "@/lib/types";
 
@@ -227,14 +228,17 @@ export function ProjectCaseModal({
                     }
                   >
                     {parsedVideo.kind === "direct" ? (
-                      <video
+                      <InstantVideo
                         src={parsedVideo.src}
+                        hlsSrc={parsedVideo.hlsSrc}
+                        fastSrc={parsedVideo.fastSrc}
                         poster={project.cover_image}
                         controls
+                        active
                         autoPlay
                         playsInline
-                        preload="metadata"
                         className="h-full w-full bg-black object-contain"
+                        posterClassName="object-contain"
                       />
                     ) : (
                       <iframe

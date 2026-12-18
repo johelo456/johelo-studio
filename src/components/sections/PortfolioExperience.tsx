@@ -14,6 +14,7 @@ import { JoheloReviewsMarquee } from "@/components/ui/marquee-01";
 import { ChapterTicker, TransformBox, TriadMarks } from "@/components/ui/brutalist-motifs";
 import { ProjectCaseModal } from "./ProjectCaseModal";
 import { parseVideoUrl } from "@/lib/i18n";
+import { scheduleIdleVideoEngineWarmup } from "@/lib/video-prewarm";
 import type { Lang, PortfolioPayload, ProjectCategory, ProjectItem } from "@/lib/types";
 
 const LazyScatterList = lazy(() => import("@/components/ui/scatter-list"));
@@ -75,6 +76,10 @@ export function PortfolioExperience({
     const rest = withVideo.filter((p) => !vertical.some((v) => v.id === p.id));
     return [...vertical, ...rest];
   }, [projects]);
+
+  useEffect(() => {
+    scheduleIdleVideoEngineWarmup(settings.hero_video_url || videoReels[0]?.video_url);
+  }, [settings.hero_video_url, videoReels]);
 
   const scrollToMobileGallery = () => {
     const el = document.getElementById("galeria-movil") || document.getElementById("trabajos");

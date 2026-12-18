@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { JoheloLogo } from "./johelo-logo";
+import { InstantVideo } from "./instant-video";
 import { TransformBox, TriadMarks } from "./brutalist-motifs";
 import { CATEGORY_LABELS, parseVideoUrl } from "@/lib/i18n";
 import type { Lang, ProjectItem, SiteSettings } from "@/lib/types";
@@ -309,17 +310,20 @@ export function JoheloKineticHero({
               <div className="showreel-cinema-frame relative aspect-[16/10] w-full overflow-hidden bg-johelo-ink sm:aspect-[21/9]">
                 {hasHeroVideo && parsedHeroVideo ? (
                   parsedHeroVideo.kind === "direct" ? (
-                    <video
+                    <InstantVideo
                       ref={videoRef}
                       src={parsedHeroVideo.src}
+                      hlsSrc={parsedHeroVideo.hlsSrc}
+                      fastSrc={parsedHeroVideo.fastSrc}
                       poster={slides[0]?.cover_image || "/media/projects/ciclico-video.webp"}
+                      active={!paused}
                       autoPlay
                       muted
                       loop
                       playsInline
-                      preload="metadata"
-                      onError={() => setVideoFailed(true)}
+                      onFatalError={() => setVideoFailed(true)}
                       className="h-full w-full object-cover"
+                      posterClassName="object-cover"
                     />
                   ) : (
                     <iframe

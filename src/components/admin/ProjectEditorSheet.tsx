@@ -24,6 +24,7 @@ import {
   uploadToCloudinaryDirect,
 } from "@/lib/external-video";
 import { getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
+import { prewarmVideo } from "@/lib/video-prewarm";
 import type { ProjectCategory, ProjectItem, SiteSettings, VideoAspect } from "@/lib/types";
 
 interface ProjectEditorSheetProps {
@@ -304,6 +305,8 @@ export function ProjectEditorSheet({
         cover_image_sm: result.posterSmUrl || result.posterUrl || draft.cover_image_sm,
       };
       setDraft(updatedDraft);
+      // Warm Cloudinary adaptive HLS (`sp_auto`) immediately in the background
+      void prewarmVideo(result.url, { includeFirstChunk: false });
 
       // Auto-persist in background when editing an existing project so the video is never lost,
       // while keeping the drawer open so Joel can pick the cover frame & paste the published link.

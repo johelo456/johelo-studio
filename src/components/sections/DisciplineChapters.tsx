@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { ArrowUpRight, ExternalLink, Maximize2, Play, X } from "lucide-react";
 import { ChapterTicker, TransformBox, TriadMarks } from "@/components/ui/brutalist-motifs";
+import { InstantVideo } from "@/components/ui/instant-video";
 import { CATEGORY_LABELS, getPublishedLinkLabel, parseVideoUrl } from "@/lib/i18n";
+import { prewarmVideo } from "@/lib/video-prewarm";
 import type { Lang, ProjectCategory, ProjectItem } from "@/lib/types";
 
 interface DisciplineChaptersProps {
@@ -58,16 +60,17 @@ function ShowcaseBoard({
         {playingInline && parsed ? (
           <>
             {parsed.kind === "direct" ? (
-              <video
+              <InstantVideo
                 src={parsed.src}
+                hlsSrc={parsed.hlsSrc}
+                fastSrc={parsed.fastSrc}
                 poster={project.cover_image}
                 controls
+                active
+                autoPlay
                 playsInline
-                preload="metadata"
-                ref={(el) => {
-                  if (el) el.play().catch(() => undefined);
-                }}
                 className="h-full w-full bg-johelo-ink object-contain"
+                posterClassName="object-contain"
               />
             ) : (
               <iframe
@@ -91,6 +94,12 @@ function ShowcaseBoard({
         ) : (
           <button
             type="button"
+            onMouseEnter={() => {
+              if (parsed) void prewarmVideo(project.video_url);
+            }}
+            onPointerDown={() => {
+              if (parsed) void prewarmVideo(project.video_url);
+            }}
             onClick={() => (parsed ? setPlayingInline(true) : onInspect(project))}
             aria-label={
               parsed
